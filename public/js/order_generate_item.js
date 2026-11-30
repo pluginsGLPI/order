@@ -210,7 +210,7 @@ function plugin_order_config() {
             .on('change.order_generate', 'select[name="mass[locations_id]"]', function() {
                 plugin_order_setAllLocations(this.value);
             })
-            .on('change.order_generate', 'select[name="mass[groups_id]"]', function() {
+            .on('change.order_generate', 'select[name^="mass[groups_id]"]', function() {
                 plugin_order_setAllGroups(this);
             })
             .on('change.order_generate', 'select[name="mass[states_id]"]', function() {
