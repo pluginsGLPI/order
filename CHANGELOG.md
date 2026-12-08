@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 - Add Transifex translations link to README
 
+### Changed
+
+- Make the plugin compatible with the Content Security Policy (requires the GLPI release with CSP support)
+
 ### Fixed
 
 - An order can no longer be locked by picking, from its form, a status that only the validation workflow should set
