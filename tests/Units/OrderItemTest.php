@@ -33,6 +33,8 @@ namespace GlpiPlugin\Order\Tests\Units;
 use Computer;
 use GlpiPlugin\Order\Tests\OrderTestCase;
 use PluginOrderOrder_Item;
+use PluginOrderReference;
+use Search;
 
 final class OrderItemTest extends OrderTestCase
 {
@@ -103,5 +105,37 @@ final class OrderItemTest extends OrderTestCase
             $order_item->find(['id' => $lines[0]['id']]),
         );
         $this->assertTrue($order->getFromDB($order->getID()));
+    }
+
+    public function testSearchWithAllColumnsDisplayed(): void
+    {
+        $this->login();
+
+        $supplier  = $this->createSupplier();
+        $order     = $this->createOrder();
+        $reference = $this->createReference($supplier, Computer::class, 100);
+        $reference = $this->updateItem(PluginOrderReference::class, $reference->getID(), [
+            'manufacturers_reference' => 'MFR-REF-42',
+        ]);
+        $this->addReferenceToOrder($order, $reference, 1, 100, 0);
+
+        $options = array_filter(
+            array_keys(Search::getOptions(PluginOrderOrder_Item::class)),
+            'is_int',
+        );
+
+        $data = Search::getDatas(PluginOrderOrder_Item::class, [
+            'criteria' => [[
+                'field'      => 7,
+                'searchtype' => 'contains',
+                'value'      => 'MFR-REF-42',
+            ],
+            ],
+        ], $options);
+
+        $this->assertSame(1, $data['data']['totalcount']);
+        $row = $data['data']['rows'][0];
+        $this->assertSame($reference->fields['name'], $row['PluginOrderOrder_Item_6'][0]['name']);
+        $this->assertSame('MFR-REF-42', $row['PluginOrderOrder_Item_7'][0]['name']);
     }
 }
