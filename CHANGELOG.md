@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 - An order can no longer be locked by picking, from its form, a status that only the validation workflow should set
 - Default order status labels are no longer stored HTML-escaped
+- Faster order form, reception, bills and budget tabs on large volumes (missing indexes, budget check and prices read in one query)
 
 ## [2.13.0] - 2026-10-06
 
