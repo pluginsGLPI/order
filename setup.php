@@ -32,7 +32,7 @@ use Glpi\Asset\AssetDefinitionManager;
 
 use function Safe\define;
 
-define('PLUGIN_ORDER_VERSION', '2.13.0');
+define('PLUGIN_ORDER_VERSION', '2.13.1');
 
 // Minimal GLPI version, inclusive
 define("PLUGIN_ORDER_MIN_GLPI", "12.0.0");
