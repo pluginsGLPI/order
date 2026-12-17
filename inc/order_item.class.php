@@ -186,6 +186,28 @@ class PluginOrderOrder_Item extends CommonDBRelation // phpcs:ignore
             'datatype'      => 'string',
             'massiveaction' => false,
         ], [
+            'id'            => 8,
+            'table'         => self::getTable(),
+            'field'         => 'price_discounted',
+            'name'          => __s('Discounted price tax free', 'order'),
+            'datatype'      => 'decimal',
+            'massiveaction' => false,
+        ], [
+            'id'            => 9,
+            'table'         => self::getTable(),
+            'field'         => 'states_id',
+            'name'          => __s('Status'),
+            'datatype'      => 'specific',
+            'searchtype'    => ['equals', 'notequals'],
+            'massiveaction' => false,
+        ], [
+            'id'            => 10,
+            'table'         => self::getTable(),
+            'field'         => 'itemtype',
+            'name'          => __s('Item type'),
+            'datatype'      => 'itemtypename',
+            'massiveaction' => false,
+        ], [
             'id'            => 16,
             'table'         => self::getTable(),
             'field'         => 'comment',
@@ -210,7 +232,115 @@ class PluginOrderOrder_Item extends CommonDBRelation // phpcs:ignore
             'displaytype'   => 'dropdown',
             'injectable'    => true,
             'massiveaction' => false,
+        ], [
+            'id'            => 30,
+            'table'         => self::getTable(),
+            'field'         => 'id',
+            'name'          => __s('ID'),
+            'datatype'      => 'number',
+            'massiveaction' => false,
+        ], [
+            'id'            => 80,
+            'table'         => 'glpi_entities',
+            'field'         => 'completename',
+            'name'          => Entity::getTypeName(1),
+            'datatype'      => 'dropdown',
+            'massiveaction' => false,
+        ], [
+            'id'            => 'order',
+            'name'          => PluginOrderOrder::getTypeName(1),
+        ], [
+            'id'            => 100,
+            'table'         => PluginOrderOrder::getTable(),
+            'field'         => 'num_order',
+            'name'          => __s('Order number', 'order'),
+            'datatype'      => 'itemlink',
+            'massiveaction' => false,
+        ], [
+            'id'            => 101,
+            'table'         => PluginOrderOrder::getTable(),
+            'field'         => 'name',
+            'name'          => __s('Order name', 'order'),
+            'datatype'      => 'itemlink',
+            'massiveaction' => false,
+        ], [
+            'id'            => 102,
+            'table'         => PluginOrderOrder::getTable(),
+            'field'         => 'order_date',
+            'name'          => __s('Date of order', 'order'),
+            'datatype'      => 'date',
+            'massiveaction' => false,
+        ], [
+            'id'            => 103,
+            'table'         => PluginOrderOrderState::getTable(),
+            'field'         => 'name',
+            'name'          => __s('Order status', 'order'),
+            'datatype'      => 'dropdown',
+            'massiveaction' => false,
+            'joinparams'    => [
+                'beforejoin' => [
+                    'table' => PluginOrderOrder::getTable(),
+                ],
+            ],
+        ], [
+            'id'            => 104,
+            'table'         => Supplier::getTable(),
+            'field'         => 'name',
+            'name'          => Supplier::getTypeName(1),
+            'datatype'      => 'itemlink',
+            'massiveaction' => false,
+            'joinparams'    => [
+                'beforejoin' => [
+                    'table' => PluginOrderOrder::getTable(),
+                ],
+            ],
+        ], [
+            'id'            => 105,
+            'table'         => PluginOrderOrdertype::getTable(),
+            'field'         => 'name',
+            'name'          => __s('Type'),
+            'datatype'      => 'dropdown',
+            'massiveaction' => false,
+            'joinparams'    => [
+                'beforejoin' => [
+                    'table' => PluginOrderOrder::getTable(),
+                ],
+            ],
         ]];
+    }
+
+
+    public static function getSpecificValueToDisplay($field, $values, array $options = [])
+    {
+        if (!is_array($values)) {
+            $values = [$field => $values];
+        }
+
+        if ($field === 'states_id') {
+            return PluginOrderReception::getReceptionStatusLabel((int) $values[$field]);
+        }
+
+        return parent::getSpecificValueToDisplay($field, $values, $options);
+    }
+
+
+    public static function getSpecificValueToSelect($field, $name = '', $values = '', array $options = [])
+    {
+        if (!is_array($values)) {
+            $values = [$field => $values];
+        }
+
+        if ($field === 'states_id') {
+            return Dropdown::showFromArray($name, [
+                PluginOrderOrder::ORDER_DEVICE_NOT_DELIVRED => PluginOrderReception::getReceptionStatusLabel(PluginOrderOrder::ORDER_DEVICE_NOT_DELIVRED),
+                PluginOrderOrder::ORDER_DEVICE_DELIVRED     => PluginOrderReception::getReceptionStatusLabel(PluginOrderOrder::ORDER_DEVICE_DELIVRED),
+            ], [
+                'value'   => $values[$field],
+                'display' => false,
+            ]);
+        }
+
+        return parent::getSpecificValueToSelect($field, $name, $values, $options);
     }
 
 
