@@ -28,7 +28,7 @@
  * -------------------------------------------------------------------------
  */
 
-
+use Glpi\Application\View\TemplateRenderer;
 
 class PluginOrderProfile extends CommonDBTM
 {
@@ -86,41 +86,19 @@ class PluginOrderProfile extends CommonDBTM
 
     public function showForm($ID, array $options = [])
     {
-
-        echo "<div class='firstbloc'>";
-
-        if ($canedit = Session::haveRightsOr(self::$rightname, [CREATE, UPDATE, PURGE])) {
-            $profile = new Profile();
-            echo "<form method='post' action='" . $profile->getFormURL() . "'>";
-        }
-
         $profile = new Profile();
-        $profile->getFromDB($ID);
-
-        //$rights = ['rights' => self::getRights($profile->getField('interface'),];
-        $rights = [];
-        if ($profile->getField('interface') == 'central') {
-            $rights = static::getAllRights();
+        if (!$profile->getFromDB($ID)) {
+            return false;
         }
 
-        $profile->displayRightsChoiceMatrix($rights, [
-            'canedit'       => $canedit,
-            'default_class' => 'tab_bg_2',
-            'title'         => __s('Orders', 'order'),
+        TemplateRenderer::getInstance()->display('@order/profile.html.twig', [
+            'item'   => $profile,
+            // The plugin offers its rights to the standard interface only
+            'rights' => $profile->getField('interface') == 'central' ? static::getAllRights() : [],
         ]);
 
-        if ($canedit) {
-            echo "<div class='center'>";
-            echo Html::hidden('id', ['value' => $ID]);
-            echo Html::submit(_sx('button', 'Save'), ['name' => 'update', 'class' => 'btn btn-primary']);
-            echo "</div>";
-            Html::closeForm();
-        }
-
-        echo "</div>";
         return true;
     }
-
 
     public static function install(Migration $migration)
     {

@@ -56,7 +56,8 @@ class PluginOrderMenu extends CommonGLPI
             if (PluginOrderOrder::canCreate()) {
                 $menu['options']['order']['links'] = [
                     'search' => PluginOrderOrder::getSearchURL(false),
-                    'add'    => "/front/setup.templates.php?itemtype=PluginOrderOrder&add=1",
+                    // Choice of the template, with its update and deletion (front/order.templates.php)
+                    'add'    => str_replace('order.form.php', 'order.templates.php', PluginOrderOrder::getFormURL(false)),
                 ];
             }
 
