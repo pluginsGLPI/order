@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Order templates can be deleted from the template choice shown when adding an order
+- Colored cards for orders, product references and bills on the plugin home page
+
+### Changed
+
+- Plugin configuration split into tabs: general, default values, automatic actions when delivery, order lifecycle
+- Twig rendering of the configuration, profile rights, home page, order, product reference, bill, order supplier and reference supplier forms and tabs
+- A new product reference opens in the same tabbed form as a new order
+
+### Fixed
+
+- Saving the plugin configuration now requires the right to update the GLPI configuration
+- Tab names containing an apostrophe (order lifecycle, etc.) are no longer displayed HTML-escaped
+- The new order form no longer raises a MySQL warning when loading the contacts of an empty supplier
+- Bill "Associated items" tab lists every billed order line with its delivery status, instead of one wrong line per item type
+- Bill "Orders" tab shows the type and model of each line, and links to the right bill
+- The bill number is marked as mandatory in the form and can no longer be emptied on update
+- The product reference form offers the model list for every item type that has models
+
 ## [2.13.1] - 2026-12-09
 
 ### Added
