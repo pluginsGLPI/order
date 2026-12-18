@@ -89,7 +89,7 @@
                     {{ fields.ajaxField('show_reference', references_html, __('Product reference', 'order')) }}
                     {{ fields.ajaxField(
                         'show_priceht',
-                        '<input type="number" class="form-control" name="price" value="0.00" min="0" step="' ~ number_step|e ~ '">',
+                        include('@order/order_item_price.html.twig', {price: '0.00', number_step: number_step}, with_context = false),
                         __('Unit price tax free', 'order')
                     ) }}
                     {{ _self.common_fields(global_discount, default_tax, number_step, analytic_displayed, analytic_mandatory, rand) }}

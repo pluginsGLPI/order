@@ -534,13 +534,10 @@ class PluginOrderReception extends CommonDBChild
         $order = new PluginOrderOrder();
         $order->getFromDB($plugin_order_orders_id);
 
-        echo "<label class='order_ma'>" . __s("Destination entity", "order") . "</label>";
-        Entity::Dropdown([
-            'name'        => "entities_id",
-            'entity'      => $order->fields['entities_id'],
-            'entity_sons' => $order->fields['is_recursive'],
+        TemplateRenderer::getInstance()->display('@order/reception_transfer_form.html.twig', [
+            'entities_id'  => (int) $order->fields['entities_id'],
+            'is_recursive' => (bool) $order->fields['is_recursive'],
         ]);
-        echo "<br/><br/>";
     }
 
 

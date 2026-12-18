@@ -1949,36 +1949,6 @@ class PluginOrderOrder extends CommonDBTM
     }
 
 
-    public function displayAlertOverBudget($type)
-    {
-        $message = "";
-        switch ($type) {
-            case PluginOrderOrder::ORDER_IS_OVER_BUDGET:
-                $message = "<h3><span class='red'>"
-                       . __s("Total orders related with this budget is greater than its value.", "order")
-                       . "</span></h3>";
-                break;
-            case PluginOrderOrder::ORDER_IS_EQUAL_BUDGET:
-                $message = "<h3><span class='red'>"
-                       . __s("Total orders related with this budget is equal to its value.", "order")
-                       . "</span></h3>";
-                break;
-        }
-
-        if ($type != PluginOrderOrder::ORDER_IS_UNDER_BUDGET) {
-            echo "<div class='box' style='margin-bottom:20px;'>";
-            echo "<div class='box-tleft'><div class='box-tright'><div class='box-tcenter'>";
-            echo "</div></div></div>";
-            echo "<div class='box-mleft'><div class='box-mright'><div class='box-mcenter'>";
-            echo $message;
-            echo "</div></div></div>";
-            echo "<div class='box-bleft'><div class='box-bright'><div class='box-bcenter'>";
-            echo "</div></div></div>";
-            echo "</div>";
-        }
-    }
-
-
     public function unlinkBudget($ID)
     {
         $order = new self();

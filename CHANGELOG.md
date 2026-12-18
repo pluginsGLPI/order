@@ -15,11 +15,13 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 ### Changed
 
 - Plugin configuration split into tabs: general, default values, automatic actions when delivery, order lifecycle
-- Twig rendering of the configuration, profile rights, home page, order, product reference, bill, order supplier, reference supplier, supplier quality, delivery, order generation, preferences, document category, order line, order bills, order validation, budget orders and reference orders forms and tabs
+- Twig rendering of the configuration, profile rights, home page, order, product reference, bill, order supplier, reference supplier, supplier quality, delivery, order generation, preferences, document category, order line, order bills, order validation, budget orders, reference orders and transfer forms and tabs, and of the bill actions, reference price, item generation dropdowns and inline number Ajax fragments
 - A new product reference opens in the same tabbed form as a new order
 - Supplier quality marks use the GLPI star rating instead of the removed rateit library
 - The lines of a delivered reference fold under its summary, and its bulk delivery form opens in place instead of being loaded by Ajax
 - The "Bills" tab of an order lists its lines with the same folded groups as the "Orders" tab of a bill
+- Remove the unused "generation", "createLink" and "deleteLink" actions of ajax/linkactions.php
+- Remove unused methods PluginOrderOrder::displayAlertOverBudget(), PluginOrderReference::dropdownAllItems() and PluginOrderBill::queryRef()
 
 ### Fixed
 
@@ -42,6 +44,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - The orders of a budget and of a product reference only list the orders of the visible entities, and the reference ones no longer include the free references of the same id
 - The budget already used counts all the orders of the budget instead of the displayed page, and no longer counts the canceled ones
 - Unlinking an order from a budget requires a POST request, and is only offered when the order may be updated
+- The order and product reference lists show the standard GLPI access denied page
+- Choosing a reference with no price for the supplier no longer raises a PHP warning
+- The inline edition of the price and discount of a single order line keeps the field name, and the edited fields keep their style and maximum
+- In the item generation form, changing the entity of all items no longer breaks the location, group and state lists applied to all items, nor offers a group multiple choice when not allowed
 
 ## [2.13.1] - 2026-12-09
 
