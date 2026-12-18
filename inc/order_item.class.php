@@ -1907,25 +1907,40 @@ class PluginOrderOrder_Item extends CommonDBRelation // phpcs:ignore
         Html::closeForm();
     }
 
-    public function dropdownBillItemsActions($orders_id)
+    /**
+     * Actions on the selected lines of an order: billing, whose bill and bill status
+     * ajax/billactions.php shows once chosen
+     *
+     * @param bool $display false to return the HTML instead of printing it
+     *
+     * @return string|void
+     */
+    public function dropdownBillItemsActions($orders_id, bool $display = true)
     {
         /** @var array $CFG_GLPI */
         global $CFG_GLPI;
 
         $action['']     = Dropdown::EMPTY_VALUE;
-        $action['bill'] = __s("Bill", "order");
-        $rand           = Dropdown::showFromArray('chooseAction', $action);
+        $action['bill'] = __("Bill", "order");
+        $rand           = mt_rand();
 
-        Ajax::updateItemOnSelectEvent(
-            'dropdown_chooseAction' . $rand,
-            'show_billsActions' . $rand,
-            $CFG_GLPI['root_doc'] . "/plugins/order/ajax/billactions.php",
-            [
-                'action'                 => '__VALUE__',
-                'plugin_order_orders_id' => $orders_id,
-            ],
-        );
-        echo sprintf("<span id='show_billsActions%s'>&nbsp;</span>", $rand);
+        $html = Dropdown::showFromArray('chooseAction', $action, ['rand' => $rand, 'display' => false])
+            . Ajax::updateItemOnSelectEvent(
+                'dropdown_chooseAction' . $rand,
+                'show_billsActions' . $rand,
+                $CFG_GLPI['root_doc'] . "/plugins/order/ajax/billactions.php",
+                [
+                    'action'                 => '__VALUE__',
+                    'plugin_order_orders_id' => $orders_id,
+                ],
+                false,
+            )
+            . sprintf("<span id='show_billsActions%s'>&nbsp;</span>", $rand);
+
+        if (!$display) {
+            return $html;
+        }
+        echo $html;
     }
 
 
