@@ -28,7 +28,7 @@
  * -------------------------------------------------------------------------
  */
 
-
+use Glpi\Application\View\TemplateRenderer;
 
 class PluginOrderDocumentCategory extends CommonDBTM
 {
@@ -78,30 +78,12 @@ class PluginOrderDocumentCategory extends CommonDBTM
             $documentCategory->getEmpty();
         }
 
-        echo "<form name='form' method='post' action='"
-        . Toolbox::getItemTypeFormURL($documentCategory::class) . "'>";
-
-        echo "<div align='center'><table class='tab_cadre_fixe'>";
-        echo "<tr><th colspan='2'>" . __s('Document category prefix', 'order') . "</th></tr>";
-
-        echo "<tr class='tab_bg_1'>";
-        // Dropdown group
-        echo "<td>";
-        echo __s('Document category prefix', 'order');
-        echo "</td>";
-        echo "<td>";
-        echo "<input type='text' name='documentcategories_prefix' value='" . htmlescape($documentCategory->fields['documentcategories_prefix']) . "'>";
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr>";
-        echo "<td class='tab_bg_2 center' colspan='6'>";
-        echo "<input type='submit' name='update' class='submit' value='" . _sx('button', 'Save') . "' >";
-        echo Html::hidden('documentcategories_id', ['value' => $item->getID()]);
-        echo "</td>";
-        echo "</tr>";
-        echo "</table></div>";
-        Html::closeForm();
+        TemplateRenderer::getInstance()->display('@order/documentcategory_prefix.html.twig', [
+            'form_url'              => Toolbox::getItemTypeFormURL(self::class),
+            'documentcategories_id' => (int) $item->getID(),
+            'prefix'                => (string) ($documentCategory->fields['documentcategories_prefix'] ?? ''),
+            'canedit'               => Session::haveRight(Config::$rightname, UPDATE),
+        ]);
     }
 
 

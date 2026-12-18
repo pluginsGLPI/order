@@ -28,6 +28,8 @@
  * -------------------------------------------------------------------------
  */
 
+use Glpi\Application\View\TemplateRenderer;
+
 use function Safe\filemtime;
 use function Safe\filetype;
 use function Safe\opendir;
@@ -131,17 +133,48 @@ class PluginOrderPreference extends CommonDBTM
      */
     public static function dropdownListFiles($name, $extension, $directory, $value = '')
     {
-        $files  = self::getFiles($directory, $extension);
-        $values = [];
-        if (empty($files)) {
-            $values[0] = Dropdown::EMPTY_VALUE;
-        }
+        return Dropdown::showFromArray($name, self::getFileChoices($extension, $directory), ['value' => $value]);
+    }
 
-        foreach ($files as $file) {
+
+    /**
+     * Choices of a list of the files of a certain type in a directory
+     *
+     * @param array  $extension list files of this extension only
+     * @param string $directory directory in which to look for files
+     *
+     * @return array<int|string, string> file name => file name, or an empty choice when none
+     */
+    public static function getFileChoices($extension, $directory): array
+    {
+        $values = [];
+        foreach (self::getFiles($directory, $extension) as $file) {
             $values[$file[0]] = $file[0];
         }
 
-        return Dropdown::showFromArray($name, $values, ['value' => $value]);
+        return $values === [] ? [0 => Dropdown::EMPTY_VALUE] : $values;
+    }
+
+
+    /**
+     * Choices of the ODT templates of an order
+     *
+     * @return array<int|string, string>
+     */
+    public static function getTemplateChoices(): array
+    {
+        return self::getFileChoices(PLUGIN_ORDER_TEMPLATE_EXTENSION, PLUGIN_ORDER_TEMPLATE_DIR);
+    }
+
+
+    /**
+     * Choices of the signatures of an order
+     *
+     * @return array<int|string, string>
+     */
+    public static function getSignatureChoices(): array
+    {
+        return self::getFileChoices(PLUGIN_ORDER_SIGNATURE_EXTENSION, PLUGIN_ORDER_SIGNATURE_DIR);
     }
 
 
@@ -176,38 +209,61 @@ class PluginOrderPreference extends CommonDBTM
         /** @var array $CFG_GLPI */
         global $CFG_GLPI;
 
-        $version = plugin_version_order();
-        $this->getFromDB($ID);
-
-        echo "<form method='post' action='" . Toolbox::getItemTypeFormURL(self::class) . "'><div align='center'>";
-        echo "<table class='tab_cadre_fixe' cellpadding='5'>";
-        echo "<tr><th colspan='2'>" . $version['name'] . " - " . $version['version'] . "</th></tr>";
-        echo "<tr class='tab_bg_2'><td align='center'>" . __s("Use this model", "order") . "</td>";
-        echo "<td align='center'>";
-        self::dropdownFileTemplates($this->fields["template"]);
-        echo "</td></tr>";
-
-        echo "<tr class='tab_bg_2'><td align='center'>" . __s("Use this sign", "order") . "</td>";
-        echo "<td align='center'>";
-        self::dropdownFileSignatures($this->fields["sign"]);
-        echo "</td></tr>";
-
-        if (isset($this->fields["sign"]) && !empty($this->fields["sign"])) {
-            echo "<tr class='tab_bg_2'><td align='center' colspan='2'>";
-            echo "<img src='" . $CFG_GLPI['root_doc'] . "/plugins/order/front/signature.php?sign=" . rawurlencode((string) $this->fields["sign"]) . "'>";
-            echo "</td></tr>";
+        // A user only sees and saves their own preferences
+        if (!$this->getFromDB($ID) || $this->fields['users_id'] != Session::getLoginUserID()) {
+            return false;
         }
 
-        echo "<tr class='tab_bg_2'><td align='center' colspan='2'>";
-        echo Html::hidden('id', ['value' => $ID]);
-        echo Html::hidden('users_id', ['value' => $this->fields['users_id']]);
-        echo "<input type='submit' name='update' value='" . _sx('button', 'Post') . "' class='submit' ></td>";
-        echo "</tr>";
+        $version = plugin_version_order();
+        $sign    = (string) ($this->fields["sign"] ?? '');
 
-        echo "</table>";
-        echo "</div>";
-        Html::closeForm();
+        TemplateRenderer::getInstance()->display('@order/preference.html.twig', [
+            'form_url'   => Toolbox::getItemTypeFormURL(self::class),
+            'title'      => $version['name'] . ' - ' . $version['version'],
+            'id'         => (int) $ID,
+            'users_id'   => (int) $this->fields['users_id'],
+            'templates'  => self::getTemplateChoices(),
+            'template'   => (string) $this->fields["template"],
+            'signatures' => self::getSignatureChoices(),
+            'sign'       => $sign,
+            'sign_url'   => $sign !== ''
+                ? $CFG_GLPI['root_doc'] . '/plugins/order/front/signature.php?sign=' . rawurlencode($sign)
+                : null,
+        ]);
+
         return true;
+    }
+
+
+    /**
+     * Whether a signature file belongs to the current user: its name, without its extension,
+     * is their login (case insensitive)
+     */
+    public static function isOwnSignature(string $filename): bool
+    {
+        $login = strtolower((string) ($_SESSION['glpiname'] ?? ''));
+        if ($login === '' || $filename !== basename($filename)) {
+            return false;
+        }
+
+        $parts     = explode('.', strtolower($filename));
+        $extension = array_pop($parts);
+        if ($parts === [] || !in_array($extension, PLUGIN_ORDER_SIGNATURE_EXTENSION, true)) {
+            return false;
+        }
+
+        return implode('.', $parts) === $login;
+    }
+
+
+    public function prepareInputForUpdate($input)
+    {
+        // Only the signatures of the user may be chosen
+        if (!empty($input['sign']) && !self::isOwnSignature((string) $input['sign'])) {
+            $input['sign'] = '';
+        }
+
+        return parent::prepareInputForUpdate($input);
     }
 
 
@@ -225,9 +281,9 @@ class PluginOrderPreference extends CommonDBTM
                 if ($filename === ".." || $filename === ".") {
                     echo "";
                 } elseif ($filetype === 'file' && in_array($extension, $ext)) {
-                    if (in_array($ext, PLUGIN_ORDER_SIGNATURE_EXTENSION)) {
-                        $name = array_shift($basename);
-                        if (strtolower((string) $name) === strtolower((string) $_SESSION["glpiname"])) {
+                    // A user only sees their own signatures
+                    if ($ext === PLUGIN_ORDER_SIGNATURE_EXTENSION) {
+                        if (self::isOwnSignature($filename)) {
                             $array_file[] = [$filename, $filedate, $extension];
                         }
                     } else {

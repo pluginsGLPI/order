@@ -1,0 +1,69 @@
+{#
+ # -------------------------------------------------------------------------
+ # Order plugin for GLPI
+ # -------------------------------------------------------------------------
+ #
+ # LICENSE
+ #
+ # This file is part of Order.
+ #
+ # Order is free software; you can redistribute it and/or modify
+ # it under the terms of the GNU General Public License as published by
+ # the Free Software Foundation; either version 3 of the License, or
+ # (at your option) any later version.
+ #
+ # Order is distributed in the hope that it will be useful,
+ # but WITHOUT ANY WARRANTY; without even the implied warranty of
+ # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ # GNU General Public License for more details.
+ #
+ # You should have received a copy of the GNU General Public License
+ # along with Order. If not, see <http://www.gnu.org/licenses/>.
+ # -------------------------------------------------------------------------
+ # @copyright Copyright (C) 2009-2023 by Order plugin team.
+ # @license   GPLv3 https://www.gnu.org/licenses/gpl-3.0.html
+ # @link      https://github.com/pluginsGLPI/order
+ # -------------------------------------------------------------------------
+ #}
+
+{#
+ # Order preferences of the current user (PluginOrderPreference::showForm()), saved by
+ # front/preference.form.php.
+ #
+ # Expected context:
+ #  - form_url:              front/preference.form.php
+ #  - title:                 name and version of the plugin
+ #  - id, users_id:          the preferences and their user
+ #  - templates, template:   ODT template choices and the chosen one
+ #  - signatures, sign:      signature choices and the chosen one
+ #  - sign_url:              image of the chosen signature, null if none
+ #}
+
+{% import 'components/form/fields_macros.html.twig' as fields %}
+
+<form method="post" action="{{ form_url }}" data-submit-once>
+    <input type="hidden" name="id" value="{{ id }}">
+    <input type="hidden" name="users_id" value="{{ users_id }}">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">
+                <i class="ti ti-shopping-cart me-2" aria-hidden="true"></i>{{ title }}
+            </h3>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                {{ fields.dropdownArrayField('template', template, templates, __('Use this model', 'order')) }}
+                {{ fields.dropdownArrayField('sign', sign, signatures, __('Use this sign', 'order')) }}
+                {% if sign_url is not null %}
+                    {{ fields.htmlField('sign_preview', '<img src="' ~ sign_url|e ~ '" alt="' ~ sign|e ~ '" class="img-fluid border rounded">', '') }}
+                {% endif %}
+            </div>
+        </div>
+        <div class="card-footer d-flex justify-content-end">
+            <button type="submit" name="update" value="1" class="btn btn-primary">
+                <i class="ti ti-device-floppy" aria-hidden="true"></i>
+                <span>{{ _x('button', 'Post') }}</span>
+            </button>
+        </div>
+    </div>
+</form>

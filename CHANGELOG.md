@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 ### Changed
 
 - Plugin configuration split into tabs: general, default values, automatic actions when delivery, order lifecycle
-- Twig rendering of the configuration, profile rights, home page, order, product reference, bill, order supplier, reference supplier, supplier quality and delivery forms and tabs
+- Twig rendering of the configuration, profile rights, home page, order, product reference, bill, order supplier, reference supplier, supplier quality, delivery, order generation, preferences and document category forms and tabs
 - A new product reference opens in the same tabbed form as a new order
 - Supplier quality marks use the GLPI star rating instead of the removed rateit library
 - The lines of a delivered reference fold under its summary, and its bulk delivery form opens in place instead of being loaded by Ajax
@@ -26,6 +26,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - Adding, updating or deleting an order supplier detail, a reference supplier or a supplier quality survey now checks the rights on each line and its entity, not only the global right
 - Purging an order now requires the purge right (and a POST request), restoring it the delete right, as shown by the form buttons
 - Purging a bill now requires the purge right, and the bill form only accepts POST requests
+- A user can only see and save their own order preferences (template and signature)
+- The signature lists only show the signatures of the current user (file named after their login), and another user signature can no longer be saved, viewed or used to generate an order
 - Tab names containing an apostrophe (order lifecycle, etc.) are no longer displayed HTML-escaped
 - The new order form no longer raises a MySQL warning when loading the contacts of an empty supplier
 - Bill "Associated items" tab lists every billed order line with its delivery status, instead of one wrong line per item type

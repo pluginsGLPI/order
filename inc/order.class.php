@@ -1372,53 +1372,25 @@ class PluginOrderOrder extends CommonDBTM
         /** @var array $CFG_GLPI */
         global $CFG_GLPI;
 
-        echo "<form action='" . $CFG_GLPI['root_doc'] . "/plugins/order/front/export.php?id=" . $ID
-        . "&display_type=" . Search::PDF_OUTPUT_LANDSCAPE . "' method=\"GET\" target='_blank'>";
-        echo '<div align="center">';
-        echo "<table class='tab_cadre_fixe'>";
-        echo "<tr><th colspan='2'>" . __s("Order Generation", "order") . "</th></tr>";
+        $has_template = PluginOrderPreference::atLeastOneTemplateExists();
+        $can_generate = $has_template
+            && ($this->getState() > PluginOrderOrderState::DRAFT || static::canGenerateWithoutValidation());
+        $has_sign     = $can_generate && PluginOrderPreference::atLeastOneSignatureExists();
+        $users_id     = Session::getLoginUserID();
 
-        if (PluginOrderPreference::atLeastOneTemplateExists()) {
-            if ($this->getState() > PluginOrderOrderState::DRAFT || static::canGenerateWithoutValidation()) {
-                $template = PluginOrderPreference::checkPreferenceTemplateValue(Session::getLoginUserID());
-                echo "<tr class='tab_bg_1'>";
-                echo "<td>" . __s("Use this model", "order") . "</td>";
-                echo "<td>";
-                PluginOrderPreference::dropdownFileTemplates($template);
-                echo "</td>";
-                echo "</tr>";
-
-                if (PluginOrderPreference::atLeastOneSignatureExists()) {
-                    echo "<tr class='tab_bg_1'>";
-                    $signature = PluginOrderPreference::checkPreferenceSignatureValue(Session::getLoginUserID());
-                    echo "<td class='center'>" . __s("Use this sign", "order") . "</td>";
-                    echo "<td class='center' >";
-                    PluginOrderPreference::dropdownFileSignatures($signature);
-                    echo "</td>";
-                    echo "</tr>";
-                } else {
-                    echo Html::hidden('sign', ['value' => 0]);
-                }
-
-                echo "<tr class='tab_bg_1'>";
-                echo "<td class='center' colspan='2'>";
-                echo Html::hidden('id', ['value' => $ID]);
-                echo "<input type='submit' value=\"" . __s("Order Generation", "order") . "\" class='submit' >";
-                echo "</td>";
-                echo "</tr>";
-            }
-        } else {
-            echo "<tr class='tab_bg_1'>";
-            echo "<td class='center'>";
-            echo "<a href='" . $CFG_GLPI['root_doc'] . "/front/preference.php?forcetab=order_1'>"
-            . __s("Thanks to select a model into your preferences", "order") . "</a>";
-            echo "</td>";
-            echo "</tr>";
-        }
-
-        echo "</table>";
-        echo "</div>";
-        Html::closeForm();
+        TemplateRenderer::getInstance()->display('@order/order_generation.html.twig', [
+            'orders_id'       => (int) $ID,
+            'export_url'      => $CFG_GLPI['root_doc'] . '/plugins/order/front/export.php',
+            'display_type'    => Search::PDF_OUTPUT_LANDSCAPE,
+            'preferences_url' => $CFG_GLPI['root_doc'] . '/front/preference.php?forcetab=order_1',
+            'has_template'    => $has_template,
+            'can_generate'    => $can_generate,
+            'has_sign'        => $has_sign,
+            'templates'       => $can_generate ? PluginOrderPreference::getTemplateChoices() : [],
+            'template'        => $can_generate ? PluginOrderPreference::checkPreferenceTemplateValue($users_id) : '',
+            'signatures'      => $has_sign ? PluginOrderPreference::getSignatureChoices() : [],
+            'signature'       => $has_sign ? PluginOrderPreference::checkPreferenceSignatureValue($users_id) : '',
+        ]);
     }
 
 
@@ -1440,7 +1412,12 @@ class PluginOrderOrder extends CommonDBTM
         $extensionPattern = '/\.(' . implode('|', array_map(fn($ext) => preg_quote((string) $ext, '/'), PLUGIN_ORDER_SIGNATURE_EXTENSION)) . ')$/';
         if (
             !empty($signature)
-            && (preg_match('/[\\\\\/]/', $signature) !== 0 || preg_match($extensionPattern, $signature) === 0)
+            && (
+                preg_match('/[\\\\\/]/', $signature) !== 0
+                || preg_match($extensionPattern, $signature) === 0
+                // A user only signs with their own signatures
+                || !PluginOrderPreference::isOwnSignature($signature)
+            )
         ) {
             throw new RuntimeException("Invalid signature file name");
         }
