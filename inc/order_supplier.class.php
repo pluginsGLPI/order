@@ -198,7 +198,7 @@ class PluginOrderOrder_Supplier extends CommonDBChild // phpcs:ignore
         TemplateRenderer::getInstance()->display('@order/order_supplier_list.html.twig', [
             'rows'      => $rows,
             'orders_id' => (int) $ID,
-            'candelete' => $order->can($ID, UPDATE),
+            'candelete' => $order->can($ID, UPDATE) && self::canDelete(),
             'form_url'  => $link,
             'rand'      => mt_rand(),
         ]);

@@ -1,0 +1,97 @@
+{#
+ # -------------------------------------------------------------------------
+ # Order plugin for GLPI
+ # -------------------------------------------------------------------------
+ #
+ # LICENSE
+ #
+ # This file is part of Order.
+ #
+ # Order is free software; you can redistribute it and/or modify
+ # it under the terms of the GNU General Public License as published by
+ # the Free Software Foundation; either version 3 of the License, or
+ # (at your option) any later version.
+ #
+ # Order is distributed in the hope that it will be useful,
+ # but WITHOUT ANY WARRANTY; without even the implied warranty of
+ # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ # GNU General Public License for more details.
+ #
+ # You should have received a copy of the GNU General Public License
+ # along with Order. If not, see <http://www.gnu.org/licenses/>.
+ # -------------------------------------------------------------------------
+ # @copyright Copyright (C) 2009-2023 by Order plugin team.
+ # @license   GPLv3 https://www.gnu.org/licenses/gpl-3.0.html
+ # @link      https://github.com/pluginsGLPI/order
+ # -------------------------------------------------------------------------
+ #}
+
+{#
+ # Survey of the supplier of an order (PluginOrderSurveySupplier::showOrderSupplierSurvey()); the
+ # checked ones are deleted by front/surveysupplier.form.php.
+ #
+ # Expected context:
+ #  - rows:      list of {id, url, supplier, note, comment}
+ #  - orders_id: the order
+ #  - candelete: the order may be deleted, its survey too
+ #  - form_url:  front/surveysupplier.form.php
+ #  - rand:      unique suffix of the form
+ #}
+
+{% if rows is not empty %}
+    {% set form_id = 'show_suppliersurvey' ~ rand %}
+    <form method="post" name="{{ form_id }}" id="{{ form_id }}" action="{{ form_url }}" class="mb-3">
+        <input type="hidden" name="plugin_order_orders_id" value="{{ orders_id }}">
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">
+                    <i class="ti ti-star me-2" aria-hidden="true"></i>{{ __('Supplier quality', 'order') }}
+                </h3>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover card-table mb-0">
+                    <thead>
+                        <tr>
+                            {% if candelete %}
+                                <th class="w-1"></th>
+                            {% endif %}
+                            <th>{{ __('Supplier') }}</th>
+                            <th>{{ __('Note', 'order') }}</th>
+                            <th>{{ __('Comment on survey', 'order') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in rows %}
+                            <tr>
+                                {% if candelete %}
+                                    <td class="w-1">
+                                        <input type="checkbox" class="form-check-input" name="check[{{ row.id }}]" value="1"
+                                               aria-label="{{ row.supplier }}">
+                                    </td>
+                                {% endif %}
+                                <td><a href="{{ row.url }}">{{ row.supplier }}</a></td>
+                                <td class="text-nowrap"><span class="badge bg-orange-lt">{{ row.note }} / 5</span></td>
+                                <td>{{ row.comment|nl2br }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if candelete %}
+                <div class="card-footer d-flex flex-wrap align-items-center gap-3">
+                    <span class="text-nowrap">
+                        <i class="ti ti-corner-left-up me-1" aria-hidden="true"></i>
+                        <a href="#" data-order-mark-checkboxes="{{ form_id }}">{{ __('Check all') }}</a>
+                        /
+                        <a href="#" data-order-unmark-checkboxes="{{ form_id }}">{{ __('Uncheck all') }}</a>
+                    </span>
+                    <button type="submit" name="delete" value="1" class="btn btn-danger"
+                            data-glpi-confirm="{{ __('Confirm the final deletion?') }}">
+                        <i class="ti ti-trash" aria-hidden="true"></i>
+                        <span>{{ _x('button', 'Delete permanently') }}</span>
+                    </button>
+                </div>
+            {% endif %}
+        </div>
+    </form>
+{% endif %}

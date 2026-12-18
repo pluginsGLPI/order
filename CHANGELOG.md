@@ -15,18 +15,23 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 ### Changed
 
 - Plugin configuration split into tabs: general, default values, automatic actions when delivery, order lifecycle
-- Twig rendering of the configuration, profile rights, home page, order, product reference, bill, order supplier and reference supplier forms and tabs
+- Twig rendering of the configuration, profile rights, home page, order, product reference, bill, order supplier, reference supplier and supplier quality forms and tabs
 - A new product reference opens in the same tabbed form as a new order
+- Supplier quality marks use the GLPI star rating instead of the removed rateit library
 
 ### Fixed
 
 - Saving the plugin configuration now requires the right to update the GLPI configuration
+- Adding, updating or deleting an order supplier detail, a reference supplier or a supplier quality survey now checks the rights on each line and its entity, not only the global right
+- Purging an order now requires the purge right (and a POST request), restoring it the delete right, as shown by the form buttons
+- Purging a bill now requires the purge right, and the bill form only accepts POST requests
 - Tab names containing an apostrophe (order lifecycle, etc.) are no longer displayed HTML-escaped
 - The new order form no longer raises a MySQL warning when loading the contacts of an empty supplier
 - Bill "Associated items" tab lists every billed order line with its delivery status, instead of one wrong line per item type
 - Bill "Orders" tab shows the type and model of each line, and links to the right bill
 - The bill number is marked as mandatory in the form and can no longer be emptied on update
 - The product reference form offers the model list for every item type that has models
+- The supplier "Supplier quality" tab now lists the surveys of the supplier orders and no longer divides by zero without survey
 
 ## [2.13.1] - 2026-12-09
 

@@ -63,13 +63,13 @@ if (isset($_POST["add"])) {
     $pluginOrderOrder->redirectToList();
 } elseif (isset($_POST["restore"])) {
     /* restore order */
-    $pluginOrderOrder->check($_POST['id'], CREATE);
+    $pluginOrderOrder->check($_POST['id'], DELETE);
     $pluginOrderOrder->restore($_POST);
     $pluginOrderOrder->redirectToList();
-} elseif (isset($_REQUEST["purge"])) {
+} elseif (isset($_POST["purge"])) {
     /* purge order */
-    $id = $_POST['id'] ?? $_GET['id'];
-    $pluginOrderOrder->check($id, DELETE);
+    $id = (int) $_POST['id'];
+    $pluginOrderOrder->check($id, PURGE);
     $pluginOrderOrder->delete(['id' => $id], true);
     $pluginOrderOrder->redirectToList();
 } elseif (isset($_POST["update"])) {
