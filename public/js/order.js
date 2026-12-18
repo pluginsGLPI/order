@@ -98,8 +98,15 @@ function selectNItems(container_id, select_id) {
     });
 }
 
-$(document).on('click', '[data-order-add-reference]', function () {
-    plugin_order_checkboxAction();
+// "Add the reference" of a free item: shows the fields of the reference to create
+document.addEventListener('change', (e) => {
+    const checkbox = e.target.closest('[data-order-add-reference]');
+    if (checkbox === null || checkbox.form === null) {
+        return;
+    }
+    checkbox.form.querySelectorAll('[data-order-reference-fields]').forEach((fields) => {
+        fields.classList.toggle('d-none', !checkbox.checked);
+    });
 });
 
 $(document).on('click', '[data-order-toggle-table]', function () {

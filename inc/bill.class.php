@@ -346,69 +346,81 @@ class PluginOrderBill extends CommonDropdown
 
     /**
      * Lines of an order grouped by reference (catalog ones, then free ones), for the tab
-     * "Orders" of a bill: the reference, its type and entity, then each line with its model,
-     * bill and bill status, escaped HTML
+     * "Orders" of a bill and the tab "Bills" of an order: the reference, its type and entity,
+     * then each line with its model, bill and bill status, escaped HTML
      *
      * @return list<array{rand: int, type: string, entity: string, reference: string, lines: list<array<string, mixed>>}>
      */
     public static function getOrderGroups(PluginOrderOrder $order): array
     {
-        $reference  = new PluginOrderReference();
-        $order_item = new PluginOrderOrder_Item();
-        $bill       = new self();
-        $entity     = htmlescape(Dropdown::getDropdownName('glpi_entities', $order->getEntityID()));
-        $groups     = [];
-
+        $groups = [];
         foreach (['glpi_plugin_order_references', 'glpi_plugin_order_referencefrees'] as $table) {
-            $free = $table === 'glpi_plugin_order_referencefrees';
-            foreach ($bill->queryRef($order->getID(), $table) as $data_ref) {
-                $item = getItemForItemtype($data_ref['itemtype']);
-                $lines = [];
-                foreach ($order_item->queryBills($order->getID(), $data_ref['id'], $table) as $data) {
-                    // Type and model of the item, for the catalog references only
-                    $type  = '';
-                    $model = '';
-                    if (!$free) {
-                        $type_class  = $data['itemtype'] . 'Type';
-                        $model_class = $data['itemtype'] . 'Model';
-                        if (class_exists($type_class)) {
-                            $type = htmlescape(Dropdown::getDropdownName(getTableForItemType($type_class), (int) $data['types_id']));
-                        }
-
-                        if (class_exists($model_class)) {
-                            $model = htmlescape(Dropdown::getDropdownName(getTableForItemType($model_class), (int) $data['models_id']));
-                        }
-                    }
-
-                    $bill_html = '';
-                    $line_bill = new self();
-                    if ($data['plugin_order_bills_id'] > 0 && $line_bill->getFromDB((int) $data['plugin_order_bills_id'])) {
-                        $bill_html = $line_bill->can($line_bill->getID(), READ)
-                            ? $line_bill->getLink()
-                            : htmlescape($line_bill->getName());
-                    }
-
-                    $lines[] = [
-                        'id'         => (int) $data['IDD'],
-                        'reference'  => $free ? htmlescape($data['name']) : $reference->getReceptionReferenceLink($data),
-                        'type'       => $type,
-                        'model'      => $model,
-                        'bill'       => $bill_html,
-                        'bill_state' => htmlescape(Dropdown::getDropdownName('glpi_plugin_order_billstates', (int) $data['plugin_order_billstates_id'])),
-                    ];
-                }
-
-                $groups[] = [
-                    'rand'      => mt_rand(),
-                    'type'      => $item !== false ? htmlescape($item->getTypeName()) : htmlescape($data_ref['itemtype']),
-                    'entity'    => $entity,
-                    'reference' => $free ? htmlescape($data_ref['name']) : $reference->getReceptionReferenceLink($data_ref),
-                    'lines'     => $lines,
-                ];
+            foreach (PluginOrderOrder_Item::queryBillsItems($order->getID(), $table) as $data_ref) {
+                $groups[] = self::getOrderGroup($order, $data_ref, $table);
             }
         }
 
         return $groups;
+    }
+
+
+    /**
+     * Lines of a reference of an order (see getOrderGroups())
+     *
+     * @param array  $data_ref the reference: id, name, itemtype
+     * @param string $table    table of the reference (catalog or free)
+     *
+     * @return array{rand: int, type: string, entity: string, reference: string, lines: list<array<string, mixed>>}
+     */
+    public static function getOrderGroup(PluginOrderOrder $order, array $data_ref, string $table): array
+    {
+        $reference  = new PluginOrderReference();
+        $order_item = new PluginOrderOrder_Item();
+        $free       = $table === 'glpi_plugin_order_referencefrees';
+        $item       = getItemForItemtype($data_ref['itemtype']);
+        $lines      = [];
+
+        foreach ($order_item->queryBills($order->getID(), $data_ref['id'], $table) as $data) {
+            // Type and model of the item, for the catalog references only
+            $type  = '';
+            $model = '';
+            if (!$free) {
+                $type_class  = $data['itemtype'] . 'Type';
+                $model_class = $data['itemtype'] . 'Model';
+                if (class_exists($type_class)) {
+                    $type = htmlescape(Dropdown::getDropdownName(getTableForItemType($type_class), (int) $data['types_id']));
+                }
+
+                if (class_exists($model_class)) {
+                    $model = htmlescape(Dropdown::getDropdownName(getTableForItemType($model_class), (int) $data['models_id']));
+                }
+            }
+
+            $bill_html = '';
+            $line_bill = new self();
+            if ($data['plugin_order_bills_id'] > 0 && $line_bill->getFromDB((int) $data['plugin_order_bills_id'])) {
+                $bill_html = $line_bill->can($line_bill->getID(), READ)
+                    ? $line_bill->getLink()
+                    : htmlescape($line_bill->getName());
+            }
+
+            $lines[] = [
+                'id'         => (int) $data['IDD'],
+                'reference'  => $free ? htmlescape($data['name']) : $reference->getReceptionReferenceLink($data),
+                'type'       => $type,
+                'model'      => $model,
+                'bill'       => $bill_html,
+                'bill_state' => htmlescape(Dropdown::getDropdownName('glpi_plugin_order_billstates', (int) $data['plugin_order_billstates_id'])),
+            ];
+        }
+
+        return [
+            'rand'      => mt_rand(),
+            'type'      => $item !== false ? htmlescape($item->getTypeName()) : htmlescape($data_ref['itemtype']),
+            'entity'    => htmlescape(Dropdown::getDropdownName('glpi_entities', $order->getEntityID())),
+            'reference' => $free ? htmlescape($data_ref['name']) : $reference->getReceptionReferenceLink($data_ref),
+            'lines'     => $lines,
+        ];
     }
 
     public function queryRef($ID, $table)

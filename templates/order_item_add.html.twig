@@ -1,0 +1,160 @@
+{#
+ # -------------------------------------------------------------------------
+ # Order plugin for GLPI
+ # -------------------------------------------------------------------------
+ #
+ # LICENSE
+ #
+ # This file is part of Order.
+ #
+ # Order is free software; you can redistribute it and/or modify
+ # it under the terms of the GNU General Public License as published by
+ # the Free Software Foundation; either version 3 of the License, or
+ # (at your option) any later version.
+ #
+ # Order is distributed in the hope that it will be useful,
+ # but WITHOUT ANY WARRANTY; without even the implied warranty of
+ # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ # GNU General Public License for more details.
+ #
+ # You should have received a copy of the GNU General Public License
+ # along with Order. If not, see <http://www.gnu.org/licenses/>.
+ # -------------------------------------------------------------------------
+ # @copyright Copyright (C) 2009-2023 by Order plugin team.
+ # @license   GPLv3 https://www.gnu.org/licenses/gpl-3.0.html
+ # @link      https://github.com/pluginsGLPI/order
+ # -------------------------------------------------------------------------
+ #}
+
+{#
+ # Add lines to an order (PluginOrderOrder_Item::showAddForm()), posted to
+ # front/order.form.php: a catalog reference of the supplier (add_item), or a free item that
+ # may also be saved as a new reference (add_itemfree).
+ #
+ # Expected context:
+ #  - form_url, orders_id, entities_id: the order
+ #  - has_supplier:      the order has a supplier, else nothing may be added
+ #  - use_free:          the free items may be added
+ #  - rand, free_rand:   unique suffixes of the two forms
+ #  - number_step:       step of the prices
+ #  - global_discount:   default discount of the order
+ #  - default_tax:       default VAT
+ #  - analytic_displayed, analytic_mandatory: the analytic nature is shown, mandatory
+ #  - itemtypes:         types of the catalog references of the supplier
+ #  - references_html:   references list, reloaded by itemtype_script (ajax/dropdownReference.php)
+ #  - reference_itemtypes: types of item of a reference created from a free item
+ #  - types_html:        its types list, reloaded by free_itemtype_script
+ #}
+
+{% import 'components/form/fields_macros.html.twig' as fields %}
+
+{% macro common_fields(global_discount, default_tax, number_step, analytic_displayed, analytic_mandatory, rand) %}
+    {% import 'components/form/fields_macros.html.twig' as fields %}
+    {% if analytic_displayed %}
+        {{ fields.dropdownField('PluginOrderAnalyticnature', 'plugin_order_analyticnatures_id', 0, __('Analytic nature', 'order'), {
+            required: analytic_mandatory,
+            rand: rand,
+        }) }}
+    {% else %}
+        <input type="hidden" name="plugin_order_analyticnatures_id" value="0">
+    {% endif %}
+    {{ fields.numberField('quantity', 0, __('Quantity', 'order'), {min: 0, rand: rand}) }}
+    {{ fields.dropdownField('PluginOrderOrderTax', 'plugin_order_ordertaxes_id', default_tax, __('VAT', 'order'), {
+        display_emptychoice: true,
+        emptylabel: __('No VAT', 'order'),
+        rand: rand,
+    }) }}
+    {{ fields.numberField('discount', global_discount, __('Discount (%)', 'order'), {
+        min: 0,
+        max: 100,
+        step: number_step,
+        rand: rand,
+    }) }}
+{% endmacro %}
+
+<div class="card mb-3">
+    <div class="card-header">
+        <h3 class="card-title">
+            <i class="ti ti-books me-2" aria-hidden="true"></i>{{ __('Add to the order from the catalog', 'order') }}
+        </h3>
+    </div>
+    {% if has_supplier %}
+        <form method="post" action="{{ form_url }}" data-submit-once>
+            <input type="hidden" name="plugin_order_orders_id" value="{{ orders_id }}">
+            <input type="hidden" name="entities_id" value="{{ entities_id }}">
+            <div class="card-body">
+                <div class="row">
+                    {{ fields.dropdownArrayField('itemtype', '', itemtypes, __('Type'), {rand: rand}) }}
+                    {{ itemtype_script|raw }}
+                    {{ fields.ajaxField('show_reference', references_html, __('Product reference', 'order')) }}
+                    {{ fields.ajaxField(
+                        'show_priceht',
+                        '<input type="number" class="form-control" name="price" value="0.00" min="0" step="' ~ number_step|e ~ '">',
+                        __('Unit price tax free', 'order')
+                    ) }}
+                    {{ _self.common_fields(global_discount, default_tax, number_step, analytic_displayed, analytic_mandatory, rand) }}
+                </div>
+            </div>
+            <div class="card-footer d-flex justify-content-end">
+                <button type="submit" name="add_item" value="1" class="btn btn-primary">
+                    <i class="ti ti-plus" aria-hidden="true"></i>
+                    <span>{{ __('Add') }}</span>
+                </button>
+            </div>
+        </form>
+    {% else %}
+        <div class="card-body">
+            <div class="alert alert-info mb-0">{{ __('Please select a supplier', 'order') }}</div>
+        </div>
+    {% endif %}
+</div>
+
+{% if use_free %}
+    <div class="card mb-3">
+        <div class="card-header">
+            <h3 class="card-title">
+                <i class="ti ti-pencil-plus me-2" aria-hidden="true"></i>{{ __('Add to the order free items', 'order') }}
+            </h3>
+        </div>
+        {% if has_supplier %}
+            <form method="post" action="{{ form_url }}" data-submit-once>
+                <input type="hidden" name="plugin_order_orders_id" value="{{ orders_id }}">
+                <input type="hidden" name="entities_id" value="{{ entities_id }}">
+                <div class="card-body">
+                    <div class="row">
+                        {{ fields.textField('name', '', __('Product name', 'order'), {rand: free_rand}) }}
+                        {{ fields.dropdownField('Manufacturer', 'manufacturers_id', 0, 'Manufacturer'|itemtype_name(1), {rand: free_rand}) }}
+                        {{ fields.numberField('price', '0.00', __('Unit price tax free', 'order'), {
+                            min: 0,
+                            step: number_step,
+                            rand: free_rand,
+                        }) }}
+                        {{ _self.common_fields(global_discount, default_tax, number_step, analytic_displayed, analytic_mandatory, free_rand) }}
+                        {{ fields.htmlField(
+                            'addreference',
+                            '<input type="checkbox" class="form-check-input" id="addreference' ~ free_rand ~ '" name="addreference" value="1" data-order-add-reference>',
+                            __('Add the reference', 'order'),
+                            {id: 'addreference' ~ free_rand}
+                        ) }}
+                    </div>
+                    <div class="row d-none" data-order-reference-fields>
+                        {{ fields.dropdownArrayField('itemtype', 'PluginOrderOther', reference_itemtypes, __('Item type'), {rand: free_rand}) }}
+                        {{ free_itemtype_script|raw }}
+                        {{ fields.ajaxField('show_types_id' ~ free_rand, types_html, __('Type')) }}
+                        {{ fields.textField('reference_code', '', __("Manufacturer's product reference", 'order'), {rand: free_rand}) }}
+                    </div>
+                </div>
+                <div class="card-footer d-flex justify-content-end">
+                    <button type="submit" name="add_itemfree" value="1" class="btn btn-primary">
+                        <i class="ti ti-plus" aria-hidden="true"></i>
+                        <span>{{ __('Add') }}</span>
+                    </button>
+                </div>
+            </form>
+        {% else %}
+            <div class="card-body">
+                <div class="alert alert-info mb-0">{{ __('Please select a supplier', 'order') }}</div>
+            </div>
+        {% endif %}
+    </div>
+{% endif %}
