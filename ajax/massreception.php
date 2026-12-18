@@ -28,6 +28,8 @@
  * -------------------------------------------------------------------------
  */
 
+use Glpi\Application\View\TemplateRenderer;
+
 header("Content-Type: text/html; charset=UTF-8");
 
 Html::header_nocache();
@@ -36,64 +38,15 @@ Session::checkLoginUser();
 Session::checkRight(PluginOrderOrder::$rightname, READ);
 (new PluginOrderOrder())->check($_POST['plugin_order_orders_id'], READ);
 
-$PluginOrderReception = new PluginOrderReception();
-
-echo "<table width='950px' class='tab_cadre_fixe'>";
-echo "<tr class='tab_bg_2'><td>" . __s("Delivery date") . "</td><td>";
-Html::showDateField("delivery_date", [
-    'value'      => date("Y-m-d"),
-    'maybeempty' => true,
-    'canedit'    => true,
-]);
-echo "</td><td>";
-echo __s("Delivery form") . "</td><td>";
-echo "<input type='text' name='delivery_number' size='20'>";
-echo "</td><td>";
-echo Html::hidden('plugin_order_references_id', ['value' => $_POST["plugin_order_references_id"]]);
-echo Html::hidden('plugin_order_orders_id', ['value' => $_POST["plugin_order_orders_id"]]);
-echo __s("Number to deliver", "order") . "</td><td width='10%'>";
-$nb = $PluginOrderReception->checkItemStatus(
-    $_POST['plugin_order_orders_id'],
-    $_POST['plugin_order_references_id'],
+$orders_id     = (int) $_POST['plugin_order_orders_id'];
+$references_id = (int) $_POST['plugin_order_references_id'];
+$nb            = (new PluginOrderReception())->checkItemStatus(
+    $orders_id,
+    $references_id,
     PluginOrderOrder::ORDER_DEVICE_NOT_DELIVRED,
 );
-Dropdown::showNumber('number_reception', [
-    'value' => '',
-    'min'   => 1,
-    'max'   => $nb,
-]);
-echo "</td><td>";
-echo __s("Delivery status", "order") . "&nbsp;";
-PluginOrderDeliverystate::Dropdown(['name' => "plugin_order_deliverystates_id"]);
-echo "</td></tr>";
 
-echo "<tr class='tab_bg_2'>";
-$config = PluginOrderConfig::getConfig();
-if ($config->canGenerateAsset() == PluginOrderConfig::CONFIG_ASK) {
-    echo "<td>" . __s("Enable automatic generation", "order") . "</td>";
-    echo "<td>";
-    Dropdown::showYesNo("manual_generate", $config->canGenerateAsset());
-    echo "</td><td>" . __s("Default name", "order") . "</td>";
-    echo "<td>&nbsp;";
-    Html::input("generated_name", [
-        'value' => $config->fields['generated_name'],
-    ]);
-    echo "</td>&nbsp;&nbsp;";
-
-    echo "<td>" . __s("Default serial number", "order") . "</td>";
-    echo "<td>&nbsp;";
-    Html::input("generated_serial", [
-        'value' => $config->fields['generated_serial'],
-    ]);
-    echo "</td>&nbsp;&nbsp;";
-
-    echo "<td>" . __s("Default inventory number", "order") . "</td>";
-    echo "<td>&nbsp;";
-    Html::input("generated_otherserial", [
-        'value' => $config->fields['generated_otherserial'],
-    ]);
-    echo "</td>";
-}
-
-echo "<td><input type='submit' name='bulk_reception' class='submit' value='"
-      . _sx('button', 'Post') . "'></td></tr></table>";
+TemplateRenderer::getInstance()->display(
+    '@order/reception_bulk_form.html.twig',
+    PluginOrderReception::getBulkReceptionFields($orders_id, $references_id, (int) $nb),
+);

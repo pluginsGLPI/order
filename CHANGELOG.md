@@ -15,9 +15,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 ### Changed
 
 - Plugin configuration split into tabs: general, default values, automatic actions when delivery, order lifecycle
-- Twig rendering of the configuration, profile rights, home page, order, product reference, bill, order supplier, reference supplier and supplier quality forms and tabs
+- Twig rendering of the configuration, profile rights, home page, order, product reference, bill, order supplier, reference supplier, supplier quality and delivery forms and tabs
 - A new product reference opens in the same tabbed form as a new order
 - Supplier quality marks use the GLPI star rating instead of the removed rateit library
+- The lines of a delivered reference fold under its summary, and its bulk delivery form opens in place instead of being loaded by Ajax
 
 ### Fixed
 
@@ -32,6 +33,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - The bill number is marked as mandatory in the form and can no longer be emptied on update
 - The product reference form offers the model list for every item type that has models
 - The supplier "Supplier quality" tab now lists the surveys of the supplier orders and no longer divides by zero without survey
+- The delivery form of an order line opens with its history tab, and its read-only delivery number is no longer output as HTML
 
 ## [2.13.1] - 2026-12-09
 

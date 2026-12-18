@@ -102,11 +102,6 @@ $(document).on('click', '[data-order-add-reference]', function () {
     plugin_order_checkboxAction();
 });
 
-$(document).on('click', '[data-order-bulk-reception]', function (e) {
-    e.preventDefault();
-    window[$(this).attr('data-order-bulk-reception')]();
-});
-
 $(document).on('click', '[data-order-toggle-table]', function () {
     const toggle = $(this);
     const div_table = $('[name="' + toggle.attr('data-order-toggle-table') + '"]');

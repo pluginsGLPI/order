@@ -1,0 +1,74 @@
+{#
+ # -------------------------------------------------------------------------
+ # Order plugin for GLPI
+ # -------------------------------------------------------------------------
+ #
+ # LICENSE
+ #
+ # This file is part of Order.
+ #
+ # Order is free software; you can redistribute it and/or modify
+ # it under the terms of the GNU General Public License as published by
+ # the Free Software Foundation; either version 3 of the License, or
+ # (at your option) any later version.
+ #
+ # Order is distributed in the hope that it will be useful,
+ # but WITHOUT ANY WARRANTY; without even the implied warranty of
+ # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ # GNU General Public License for more details.
+ #
+ # You should have received a copy of the GNU General Public License
+ # along with Order. If not, see <http://www.gnu.org/licenses/>.
+ # -------------------------------------------------------------------------
+ # @copyright Copyright (C) 2009-2023 by Order plugin team.
+ # @license   GPLv3 https://www.gnu.org/licenses/gpl-3.0.html
+ # @link      https://github.com/pluginsGLPI/order
+ # -------------------------------------------------------------------------
+ #}
+
+{#
+ # Fields of the bulk delivery of a reference of an order, posted as bulk_reception to
+ # front/reception.form.php (PluginOrderReception::getBulkReceptionFields()). Its <form> is
+ # given by the including template.
+ #
+ # Expected context:
+ #  - orders_id, references_id: the order and its reference
+ #  - nb:           number of items still to take delivery of
+ #  - today:        default delivery date
+ #  - ask_generate: the generation of the assets is asked at each delivery
+ #  - generate:     its default value
+ #  - generated:    default {name, serial, otherserial} of the generated assets
+ #  - rand:         unique suffix of the fields
+ #}
+
+{% import 'components/form/fields_macros.html.twig' as fields %}
+
+<input type="hidden" name="plugin_order_orders_id" value="{{ orders_id }}">
+<input type="hidden" name="plugin_order_references_id" value="{{ references_id }}">
+<div class="row">
+    {{ fields.dateField('delivery_date', today, __('Delivery date'), {
+        maybeempty: true,
+        clearable: true,
+        rand: rand,
+    }) }}
+    {{ fields.textField('delivery_number', '', __('Delivery form'), {rand: rand}) }}
+    {{ fields.dropdownNumberField('number_reception', '', __('Number to deliver', 'order'), {
+        min: 1,
+        max: nb,
+        rand: rand,
+    }) }}
+    {{ fields.dropdownField('PluginOrderDeliverystate', 'plugin_order_deliverystates_id', 0, __('Delivery status', 'order'), {rand: rand}) }}
+
+    {% if ask_generate %}
+        {{ fields.dropdownYesNo('manual_generate', generate, __('Enable automatic generation', 'order'), {rand: rand}) }}
+        {{ fields.textField('generated_name', generated.name, __('Default name', 'order'), {rand: rand}) }}
+        {{ fields.textField('generated_serial', generated.serial, __('Default serial number', 'order'), {rand: rand}) }}
+        {{ fields.textField('generated_otherserial', generated.otherserial, __('Default inventory number', 'order'), {rand: rand}) }}
+    {% endif %}
+</div>
+<div class="d-flex justify-content-end">
+    <button type="submit" name="bulk_reception" value="1" class="btn btn-primary">
+        <i class="ti ti-truck-delivery" aria-hidden="true"></i>
+        <span>{{ _x('button', 'Post') }}</span>
+    </button>
+</div>
