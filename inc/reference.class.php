@@ -28,6 +28,7 @@
  * -------------------------------------------------------------------------
  */
 
+use Glpi\Application\View\TemplateRenderer;
 use Glpi\DBAL\QuerySubQuery;
 
 /**
@@ -399,7 +400,7 @@ class PluginOrderReference extends CommonDBTM
     }
 
 
-    public function dropdownTemplate($name, $entity, $table, $value = 0)
+    public function dropdownTemplate($name, $entity, $table, $value = 0, bool $display = true)
     {
         /** @var DBmysql $DB */
         global $DB;
@@ -421,7 +422,7 @@ class PluginOrderReference extends CommonDBTM
             $option[$data["id"]] = $data["template_name"];
         }
 
-        return Dropdown::showFromArray($name, $option, ['value'  => $value]);
+        return Dropdown::showFromArray($name, $option, ['value' => $value, 'display' => $display]);
     }
 
 
@@ -618,155 +619,91 @@ class PluginOrderReference extends CommonDBTM
         global $DB, $CFG_GLPI;
 
         $this->initForm($id, $options);
-        $reference_in_use = $id ? $this->referenceInUse() : false;
+        $is_new           = $id <= 0;
+        $reference_in_use = $is_new ? false : $this->referenceInUse();
 
-        // $this->showTabs($options);
-        $this->showFormHeader($options);
-
-        if (isset($options['popup'])) {
-            echo Html::hidden('popup', ['value' => $options['popup']]);
+        $itemtype = (string) ($is_new ? ($options['item'] ?? '') : $this->fields['itemtype']);
+        if ($itemtype !== '' && !is_a($itemtype, CommonDBTM::class, true)) {
+            $itemtype = '';
         }
 
-        if (!isset($options['item']) || empty($options['item'])) {
-            $options['item'] = $this->fields["itemtype"];
-        }
-
-        echo "<tr class='tab_bg_1'><td>" . __s("Name") . "</td>";
-        echo "<td>";
-        echo Html::input(
-            'name',
-            [
-                'value' => $this->fields['name'],
-            ],
-        );
-        echo "</td>";
-        echo "<td rowspan='2'>" . __s("Comments") . "</td>";
-        echo "<td rowspan='2'>";
-        echo "<textarea cols='50' rows='3' name='comment'>" . htmlescape($this->fields["comment"])
-            . "</textarea>";
-        echo "</td></tr>";
-
-        echo "<tr class='tab_bg_1'><td>" . __s("Active") . "</td>";
-        echo "<td>";
-        Dropdown::showYesNo('is_active', $this->fields['is_active']);
-        echo "</td></tr>";
-
-        echo "<tr class='tab_bg_1'><td>" . __s("Manufacturer") . "</td>";
-        echo "<td>";
-        Manufacturer::Dropdown(['value' => $this->fields['manufacturers_id']]);
-        echo "</td>";
-        echo "<td>" . __s("Manufacturer reference", "order") . "</td>";
-        echo "<td>";
-        echo Html::input(
-            'manufacturers_reference',
-            [
-                'value' => $this->fields['manufacturers_reference'],
-            ],
-        );
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1'>";
-
-        echo "<td>" . __s("Item type");
-        // Mandatory dropdown :
-        if ($id <= 0) {
-            echo " <span class='red'>*</span>";
-        }
-
-        echo "</td>";
-        echo "<td>";
-        if ($id > 0) {
-            $itemtype = $this->fields["itemtype"];
-            $item     = getItemForItemtype($itemtype);
-            echo($item !== false ? $item->getTypeName() : $itemtype);
-            echo Html::hidden('itemtype', ['value' => $itemtype]);
-        } else {
-            $this->dropdownAllItems([
-                'myname'    => 'itemtype',
-                'value'     => $options["item"],
-                'entity'    => $_SESSION["glpiactive_entity"],
-                'ajax_page' => $CFG_GLPI['root_doc'] . '/plugins/order/ajax/referencespecifications.php',
-                'class'     => self::class,
-            ]);
-        }
-
-        echo "</td>";
-
-        echo "<td>" . __s("Type") . "</td>";
-        echo "<td>";
-        echo "<span id='show_types_id'>";
-        if ($options['item']) {
-            $itemtypeclass = $options['item'] . "Type";
-            if (class_exists($itemtypeclass)) {
-                if (!$reference_in_use) {
-                    Dropdown::show($itemtypeclass, [
-                        'name'  => "types_id",
-                        'value' => $this->fields["types_id"],
-                    ]);
-                } else {
-                    echo Dropdown::getDropdownName($itemtypeclass::getTable(), $this->fields["types_id"]);
-                }
+        // A new reference chooses its type of item, which reloads the type, model and template lists
+        $itemtypes       = [];
+        $itemtype_rand   = mt_rand();
+        $itemtype_script = '';
+        if ($is_new) {
+            foreach (PluginOrderOrder_Item::getClasses() as $class) {
+                $item = getItemForItemtype($class);
+                $itemtypes[$class] = $item !== false ? $item->getTypeName() : $class;
+            }
+            foreach (['types_id', 'models_id', 'templates_id'] as $field) {
+                $itemtype_script .= Ajax::updateItemOnSelectEvent(
+                    'dropdown_itemtype' . $itemtype_rand,
+                    'show_' . $field,
+                    $CFG_GLPI['root_doc'] . '/plugins/order/ajax/referencespecifications.php',
+                    // What ajax/referencespecifications.php reads
+                    [
+                        'itemtype'        => '__VALUE__',
+                        'entity_restrict' => $_SESSION['glpiactive_entity'],
+                        'field'           => $field,
+                    ],
+                    false,
+                );
             }
         }
 
-        echo "</span>";
-        echo "</td></tr>";
-
-        echo "<tr class='tab_bg_1'><td>" . __s("Model") . "</td>";
-        echo "<td>";
-        echo "<span id='show_models_id'>";
-        if ($options['item'] && class_exists($itemtypeclass)) {
-            Dropdown::show($options['item'] . "Model", [
-                'name'  => "models_id",
-                'value' => $this->fields["models_id"],
-            ]);
+        // The lists of the type of item: its type (shown only once the reference is in use), its model, its template
+        $types_html     = null;
+        $models_html    = null;
+        $templates_html = null;
+        if ($itemtype !== '') {
+            $type_class = $itemtype . 'Type';
+            if (class_exists($type_class)) {
+                $types_html = $reference_in_use
+                    ? htmlescape(Dropdown::getDropdownName($type_class::getTable(), $this->fields['types_id']))
+                    : Dropdown::show($type_class, [
+                        'name'    => 'types_id',
+                        'value'   => $this->fields['types_id'],
+                        'display' => false,
+                    ]);
+            }
+            $model_class = $itemtype . 'Model';
+            if (class_exists($model_class)) {
+                $models_html = Dropdown::show($model_class, [
+                    'name'    => 'models_id',
+                    'value'   => $this->fields['models_id'],
+                    'display' => false,
+                ]);
+            }
+            if ($DB->fieldExists($itemtype::getTable(), 'is_template')) {
+                $templates_html = $this->dropdownTemplate(
+                    'templates_id',
+                    $this->fields['entities_id'],
+                    $itemtype::getTable(),
+                    $this->fields['templates_id'],
+                    false,
+                );
+            }
         }
+        $item = $itemtype !== '' ? getItemForItemtype($itemtype) : false;
 
-        echo "</span>";
-        echo "</td>";
+        TemplateRenderer::getInstance()->display('@order/reference.html.twig', [
+            'item'            => $this,
+            'params'          => $options,
+            'popup'           => $options['popup'] ?? null,
+            'is_new'          => $is_new,
+            'itemtype'        => $itemtype,
+            'itemtype_name'   => $item !== false ? $item->getTypeName() : $itemtype,
+            'itemtypes'       => $itemtypes,
+            'itemtype_rand'   => $itemtype_rand,
+            'itemtype_script' => $itemtype_script,
+            'types_html'      => $types_html,
+            'models_html'     => $models_html,
+            'templates_html'  => $templates_html,
+            'date_mod'        => $is_new ? null : Html::convDateTime($this->fields['date_mod']),
+            'ecotax_step'     => PLUGIN_ORDER_NUMBER_STEP,
+        ]);
 
-        echo "<td>" . __s("Template name") . "</td>";
-        echo "<td>";
-        echo "<span id='show_templates_id'>";
-        if (
-            !empty($options['item'])
-            && $DB->fieldExists($options['item']::getTable(), 'is_template')
-        ) {
-            $this->dropdownTemplate(
-                'templates_id',
-                $this->fields['entities_id'],
-                $options['item']::getTable(),
-                $this->fields['templates_id'],
-            );
-        }
-
-        echo "</span>";
-        echo "</td></tr>";
-
-        echo "<tr class='tab_bg_1'><td>" . __s("Last update") . "</td>";
-        echo "<td>";
-        echo Html::convDateTime($this->fields["date_mod"]);
-        echo "</td>";
-        echo "<td colspan='2'></td></tr>";
-
-        echo "<tr class='tab_bg_1'><td>" . __s("Eco-responsibility fees", 'order') . "</td>";
-        echo "<td>";
-        echo Html::input(
-            'ecotax_price',
-            [
-                'type'  => 'number',
-                'step'  => PLUGIN_ORDER_NUMBER_STEP,
-                'min'   => 0,
-                'value' => Html::formatNumber($this->fields["ecotax_price"], true),
-            ],
-        );
-        echo "</td>";
-        echo "<td colspan='2'></td></tr>";
-
-        $options['canedit'] = true;
-        $this->showFormButtons($options);
-        Html::closeForm();
         return true;
     }
 

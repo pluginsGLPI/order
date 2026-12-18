@@ -96,12 +96,12 @@ if (!empty($_GET["popup"]) && $_GET["popup"] == 1) {
     );
 }
 
+// A new reference too in the tabbed card of GLPI, as an order: same header and background
 if ($_GET['id'] == "") {
-    $reference->showForm(-1);
-} else {
-    $_GET['item'] = $_GET['itemtype'];
-    $reference->display($_GET);
+    $_GET['id'] = -1;
 }
+$_GET['item'] = $_GET['itemtype'];
+$reference->display($_GET);
 
 if (!empty($_GET["popup"]) && $_GET["popup"] == 1) {
     Html::popfooter();

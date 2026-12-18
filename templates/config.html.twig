@@ -104,13 +104,13 @@
         {{ fields.largeTitle(__('Order lifecycle', 'order'), 'ti ti-arrows-exchange', true) }}
 
         {% for name, label in {
-            'order_status_draft':               __('State before validation', 'order'),
-            'order_status_waiting_approval':    __('Waiting for validation state', 'order'),
-            'order_status_approved':            __('Validated order state', 'order'),
-            'order_status_partially_delivred':  __('Order being delivered state', 'order'),
+            'order_status_draft': __('State before validation', 'order'),
+            'order_status_waiting_approval': __('Waiting for validation state', 'order'),
+            'order_status_approved': __('Validated order state', 'order'),
+            'order_status_partially_delivred': __('Order being delivered state', 'order'),
             'order_status_completly_delivered': __('Order delivered state', 'order'),
-            'order_status_paid':                __('Order paied state', 'order'),
-            'order_status_canceled':            __('Canceled order state', 'order'),
+            'order_status_paid': __('Order paied state', 'order'),
+            'order_status_canceled': __('Canceled order state', 'order'),
         } %}
             {{ fields.dropdownField('PluginOrderOrderState', name, config[name], label) }}
         {% endfor %}

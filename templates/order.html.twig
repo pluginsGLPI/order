@@ -1,0 +1,214 @@
+{#
+ # -------------------------------------------------------------------------
+ # Order plugin for GLPI
+ # -------------------------------------------------------------------------
+ #
+ # LICENSE
+ #
+ # This file is part of Order.
+ #
+ # Order is free software; you can redistribute it and/or modify
+ # it under the terms of the GNU General Public License as published by
+ # the Free Software Foundation; either version 3 of the License, or
+ # (at your option) any later version.
+ #
+ # Order is distributed in the hope that it will be useful,
+ # but WITHOUT ANY WARRANTY; without even the implied warranty of
+ # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ # GNU General Public License for more details.
+ #
+ # You should have received a copy of the GNU General Public License
+ # along with Order. If not, see <http://www.gnu.org/licenses/>.
+ # -------------------------------------------------------------------------
+ # @copyright Copyright (C) 2009-2023 by Order plugin team.
+ # @license   GPLv3 https://www.gnu.org/licenses/gpl-3.0.html
+ # @link      https://github.com/pluginsGLPI/order
+ # -------------------------------------------------------------------------
+ #}
+
+{#
+ # Form of an order (PluginOrderOrder::showForm()), in the generic form of GLPI: its header
+ # (entity) and its buttons. A locked order (validated, delivered...) shows its values only.
+ #
+ # Expected context (built by PluginOrderOrder::getFormContext()):
+ #  - item, params:    see generic_show_form.html.twig
+ #  - no_form_buttons: the buttons of the core are not shown (nothing to save, nothing to delete,
+ #                     or only the deletion of a canceled order: delete_only)
+ #  - delete_only:     a canceled order, which may only be deleted
+ #  - canedit:         the fields may be changed, else their values are shown
+ #  - budget_status:   'over' or 'equal' when the orders of the budget reach it, null otherwise
+ #  - values:          the values of the fields (see PluginOrderOrder::getFormContext())
+ #  - texts:           the values shown when the fields may not be changed, escaped HTML
+ #  - editable_states, budget_condition, number_step, supplier_editable, supplier_rand,
+ #    supplier_script, contacts_html: the inputs of the fields
+ #  - due:             {overtaken, delivery_date} under the due date
+ #  - account_section: {displayed, mandatory}
+ #  - template_name:   the template the order comes from, or null
+ #  - costs:           the costs of an existing order, or null
+ #}
+
+{% extends 'generic_show_form.html.twig' %}
+{% import 'components/form/fields_macros.html.twig' as fields %}
+
+{% block form_fields %}
+    {% if budget_status is not null %}
+        <div class="col-12">
+            <div class="alert alert-danger" role="alert">
+                <i class="ti ti-alert-triangle me-2" aria-hidden="true"></i>
+                {% set over_message = __('Total orders related with this budget is greater than its value.', 'order') %}
+                {% set equal_message = __('Total orders related with this budget is equal to its value.', 'order') %}
+                {{ budget_status == 'over' ? over_message : equal_message }}
+            </div>
+        </div>
+    {% endif %}
+
+    {% if canedit %}
+        {{ fields.textField('name', values.name, __('Order name', 'order')) }}
+        {{ fields.dateField('order_date', values.order_date, __('Date of order', 'order'), {maybeempty: true, clearable: true}) }}
+        {{ fields.textField('num_order', values.num_order, __('Order number', 'order'), {required: true}) }}
+        {{ fields.dropdownField('PluginOrderOrdertype', 'plugin_order_ordertypes_id', values.ordertypes_id, __('Type')) }}
+        {{ fields.dropdownField('PluginOrderOrderState', 'plugin_order_orderstates_id', values.orderstates_id, __('Order status', 'order'), {
+            display_emptychoice: false,
+            condition: {id: editable_states},
+        }) }}
+        {{ fields.dropdownField('Budget', 'budgets_id', values.budgets_id, __('Budget'), {
+            entity: values.entities_id,
+            comments: true,
+            condition: budget_condition,
+        }) }}
+        {{ fields.dropdownField('Location', 'locations_id', values.locations_id, __('Delivery location', 'order'), {
+            entity: values.entities_id,
+        }) }}
+        {{ fields.dropdownField('PluginOrderOrderPayment', 'plugin_order_orderpayments_id', values.orderpayments_id, __('Payment conditions', 'order')) }}
+        {{ fields.numberField('ecotax_price', values.ecotax_price, __('Eco-responsibility fees (tax free)', 'order'), {step: number_step, min: 0}) }}
+        {{ fields.numberField('port_price', values.port_price, __('Postage', 'order'), {step: number_step, min: 0}) }}
+        {{ fields.dropdownField('PluginOrderOrderTax', 'plugin_order_ordertaxes_ecotax_id', values.ordertaxes_ecotax_id, __('VAT', 'order') ~ ' ' ~ __('Eco-responsibility fees', 'order')) }}
+        {{ fields.dropdownField('PluginOrderOrderTax', 'plugin_order_ordertaxes_id', values.ordertaxes_id, __('VAT', 'order') ~ ' ' ~ __('Postage', 'order'), {
+            display_emptychoice: true,
+            emptylabel: __('No VAT', 'order'),
+        }) }}
+        {% if supplier_editable %}
+            {{ fields.dropdownField('Supplier', 'suppliers_id', values.suppliers_id, __('Supplier'), {
+                entity: values.entities_id,
+                rand: supplier_rand,
+            }) }}
+            {{ supplier_script|raw }}
+        {% else %}
+            {{ fields.htmlField('suppliers_id', texts.supplier, __('Supplier')) }}
+        {% endif %}
+        {{ fields.ajaxField('show_contacts_id' ~ supplier_rand, contacts_html, __('Contact')) }}
+        {{ fields.dropdownYesNo('is_helpdesk_visible', values.is_helpdesk_visible, __('Associable to a ticket')) }}
+        {{ fields.dateField('duedate', values.duedate, __('Estimated due date', 'order'), {maybeempty: true, clearable: true}) }}
+        {{ fields.numberField('global_discount', values.global_discount, __('Global discount to apply to items', 'order') ~ ' (%)', {step: number_step, min: 0}) }}
+        {% if account_section.displayed %}
+            {{ fields.dropdownField('PluginOrderAccountsection', 'plugin_order_accountsections_id', values.accountsections_id, __('Account section', 'order'), {
+                required: account_section.mandatory,
+            }) }}
+        {% else %}
+            {{ fields.hiddenField('plugin_order_accountsections_id', values.accountsections_id) }}
+        {% endif %}
+        {{ fields.textareaField('comment', values.comment, __('Comments'), {full_width: true}) }}
+    {% else %}
+        {{ fields.htmlField('name', texts.name, __('Order name', 'order')) }}
+        {{ fields.htmlField('order_date', texts.order_date, __('Date of order', 'order')) }}
+        {{ fields.htmlField('num_order', texts.num_order, __('Order number', 'order')) }}
+        {{ fields.htmlField('plugin_order_ordertypes_id', texts.ordertype, __('Type')) }}
+        {{ fields.htmlField('plugin_order_orderstates_id', texts.orderstate, __('Order status', 'order')) }}
+        {{ fields.htmlField('budgets_id', texts.budget, __('Budget')) }}
+        {{ fields.htmlField('locations_id', texts.location, __('Delivery location', 'order')) }}
+        {{ fields.htmlField('plugin_order_orderpayments_id', texts.payment, __('Payment conditions', 'order')) }}
+        {{ fields.htmlField('ecotax_price', texts.ecotax_price, __('Eco-responsibility fees (tax free)', 'order')) }}
+        {{ fields.htmlField('port_price', texts.port_price, __('Postage', 'order')) }}
+        {{ fields.htmlField('plugin_order_ordertaxes_ecotax_id', texts.ecotax_tax, __('VAT', 'order') ~ ' ' ~ __('Eco-responsibility fees', 'order')) }}
+        {{ fields.htmlField('plugin_order_ordertaxes_id', texts.port_tax, __('VAT', 'order') ~ ' ' ~ __('Postage', 'order')) }}
+        {{ fields.htmlField('suppliers_id', texts.supplier, __('Supplier')) }}
+        {{ fields.htmlField('contacts_id', texts.contact, __('Contact')) }}
+        {{ fields.htmlField('is_helpdesk_visible', texts.helpdesk, __('Associable to a ticket')) }}
+        {{ fields.htmlField('duedate', texts.duedate, __('Estimated due date', 'order')) }}
+        {{ fields.htmlField('global_discount', texts.global_discount, __('Global discount to apply to items', 'order') ~ ' (%)') }}
+        {% if account_section.displayed %}
+            {{ fields.htmlField('plugin_order_accountsections_id', texts.account_section, __('Account section', 'order')) }}
+        {% endif %}
+        {{ fields.htmlField('comment', texts.comment, __('Comments'), {full_width: true}) }}
+    {% endif %}
+
+    {% if due.overtaken or due.delivery_date is not null %}
+        {% if due.delivery_date is not null %}
+            {{ fields.htmlField('deliverydate', due.delivery_date|e, __('Delivery date')) }}
+        {% endif %}
+        {% if due.overtaken %}
+            {{ fields.htmlField('_due_overtaken', '<span class="badge bg-danger-lt">' ~ __('Due date overtaken', 'order')|e ~ '</span>', '') }}
+        {% endif %}
+    {% endif %}
+
+    {% if template_name is not null %}
+        {{ fields.htmlField('template_name', template_name|e, __('Template name')) }}
+    {% endif %}
+
+    {{ fields.largeTitle(__('Actors'), 'ti ti-users') }}
+    {% if canedit %}
+        {{ fields.dropdownField('User', 'users_id', values.users_id, __('Author'), {
+            right: 'interface',
+            entity: values.entities_id,
+        }) }}
+        {{ fields.dropdownField('Group', 'groups_id', values.groups_id, __('Author group', 'order')) }}
+        {{ fields.dropdownField('User', 'users_id_delivery', values.users_id_delivery, __('Recipient'), {
+            right: 'all',
+            entity: values.entities_id,
+        }) }}
+        {{ fields.dropdownField('Group', 'groups_id_delivery', values.groups_id_delivery, __('Recipient group', 'order')) }}
+    {% else %}
+        {{ fields.htmlField('users_id', texts.author, __('Author')) }}
+        {{ fields.htmlField('groups_id', texts.author_group, __('Author group', 'order')) }}
+        {{ fields.htmlField('users_id_delivery', texts.recipient, __('Recipient')) }}
+        {{ fields.htmlField('groups_id_delivery', texts.recipient_group, __('Recipient group', 'order')) }}
+    {% endif %}
+
+    {% if costs is not null %}
+        {{ fields.largeTitle(__('Cost'), 'ti ti-currency-euro') }}
+        <div class="col-12 col-lg-8 mb-3">
+            <table class="table table-sm table-borderless mb-0">
+                {% for section in costs %}
+                    <tr class="bg-light">
+                        <th colspan="2">{{ section.title }}</th>
+                    </tr>
+                    {% for line in section.lines %}
+                        <tr>
+                            <td class="ps-4">{{ line.label }}</td>
+                            <td class="text-end {{ line.strong ? 'fw-bold' : '' }}">{{ line.value }}</td>
+                        </tr>
+                    {% endfor %}
+                {% endfor %}
+            </table>
+        </div>
+    {% endif %}
+
+    {% if delete_only %}
+        {# A canceled order: nothing to save, only its deletion (front/order.form.php) #}
+        <div class="col-12">
+            <form method="post" action="{{ item.getFormURL() }}" class="d-flex flex-row-reverse border-top pt-3" data-submit-once>
+                <input type="hidden" name="id" value="{{ item.getID() }}">
+                {% if item.isDeleted() %}
+                    {% if item.can(item.getID(), constant('PURGE')) %}
+                        <button type="submit" name="purge" value="1" class="btn btn-danger me-2"
+                                data-glpi-confirm="{{ __('Confirm the final deletion?') }}">
+                            <i class="ti ti-trash" aria-hidden="true"></i>
+                            <span>{{ _x('button', 'Delete permanently') }}</span>
+                        </button>
+                    {% endif %}
+                    {% if item.can(item.getID(), constant('DELETE')) %}
+                        <button type="submit" name="restore" value="1" class="btn btn-outline-secondary me-2">
+                            <i class="ti ti-trash-off" aria-hidden="true"></i>
+                            <span>{{ _x('button', 'Restore') }}</span>
+                        </button>
+                    {% endif %}
+                {% elseif item.can(item.getID(), constant('DELETE')) %}
+                    <button type="submit" name="delete" value="1" class="btn btn-outline-warning me-2">
+                        <i class="ti ti-trash" aria-hidden="true"></i>
+                        <span>{{ _x('button', 'Put in trashbin') }}</span>
+                    </button>
+                {% endif %}
+            </form>
+        </div>
+    {% endif %}
+{% endblock %}
