@@ -636,6 +636,7 @@ class PluginOrderReference extends CommonDBTM
                 $item = getItemForItemtype($class);
                 $itemtypes[$class] = $item !== false ? $item->getTypeName() : $class;
             }
+
             foreach (['types_id', 'models_id', 'templates_id'] as $field) {
                 $itemtype_script .= Ajax::updateItemOnSelectEvent(
                     'dropdown_itemtype' . $itemtype_rand,
@@ -667,6 +668,7 @@ class PluginOrderReference extends CommonDBTM
                         'display' => false,
                     ]);
             }
+
             $model_class = $itemtype . 'Model';
             if (class_exists($model_class)) {
                 $models_html = Dropdown::show($model_class, [
@@ -675,6 +677,7 @@ class PluginOrderReference extends CommonDBTM
                     'display' => false,
                 ]);
             }
+
             if ($DB->fieldExists($itemtype::getTable(), 'is_template')) {
                 $templates_html = $this->dropdownTemplate(
                     'templates_id',
@@ -685,6 +688,7 @@ class PluginOrderReference extends CommonDBTM
                 );
             }
         }
+
         $item = $itemtype !== '' ? getItemForItemtype($itemtype) : false;
 
         TemplateRenderer::getInstance()->display('@order/reference.html.twig', [

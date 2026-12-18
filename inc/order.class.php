@@ -175,6 +175,7 @@ class PluginOrderOrder extends CommonDBTM
             if ($_SESSION['glpiis_ids_visible'] || $name === '') {
                 $name = sprintf(__('%1$s (%2$s)'), $name, $id);
             }
+
             $entities[$data['entities_id']] ??= Dropdown::getDropdownName('glpi_entities', $data['entities_id']);
             $choices[] = [
                 'id'         => $id,
@@ -941,6 +942,7 @@ class PluginOrderOrder extends CommonDBTM
         if ($withtemplate === 2 && $this->isEntityAssign()) {
             $this->fields['entities_id'] = $_SESSION['glpiactive_entity'];
         }
+
         if ($template) {
             $this->fields['order_date'] = null;
         }
@@ -1013,6 +1015,7 @@ class PluginOrderOrder extends CommonDBTM
                 false,
             );
         }
+
         $contacts_html = null;
         if ($canedit) {
             $contacts = [0 => Dropdown::EMPTY_VALUE];
@@ -1035,6 +1038,7 @@ class PluginOrderOrder extends CommonDBTM
             ) {
                 $contacts[$data['id']] = formatUserName(0, '', $data['name'], $data['firstname']);
             }
+
             $contacts_html = Dropdown::showFromArray('contacts_id', $contacts, [
                 'value'   => $this->fields['contacts_id'],
                 'rand'    => $supplier_rand,
@@ -1050,6 +1054,7 @@ class PluginOrderOrder extends CommonDBTM
                 ? $supplier->getLink()
                 : htmlescape(Dropdown::getDropdownName('glpi_suppliers', $this->fields['suppliers_id']));
         }
+
         if (!$canedit) {
             $budget = new Budget();
             $name   = static fn(string $table, $id): string => htmlescape(Dropdown::getDropdownName($table, $id));
@@ -1141,6 +1146,7 @@ class PluginOrderOrder extends CommonDBTM
 
         $tax = new PluginOrderOrderTax();
         $tax->getFromDB($this->fields['plugin_order_ordertaxes_ecotax_id']);
+
         $ecotaxTVA = $ecotaxHT * ($tax->getRate() / 100);
         $ecotaxTTC = $ecotaxHT + $ecotaxTVA;
 

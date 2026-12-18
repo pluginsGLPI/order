@@ -63,7 +63,19 @@ class PluginOrderBill extends CommonDropdown
             return [];
         }
 
-        return $input;
+        return parent::prepareInputForAdd($input);
+    }
+
+
+    public function prepareInputForUpdate($input)
+    {
+        // The number stays mandatory: it may not be emptied
+        if (isset($input['number']) && trim((string) $input['number']) === '') {
+            Session::addMessageAfterRedirect(__s("A bill number is mandatory", "order"), false, ERROR);
+            return false;
+        }
+
+        return parent::prepareInputForUpdate($input);
     }
 
 
@@ -85,6 +97,8 @@ class PluginOrderBill extends CommonDropdown
                 'label' => _x("phone", "Number"),
                 'type'  => 'text',
                 'mandatory' => true,
+                // Red asterisk and required input in the form of the core (dropdown_form.html.twig)
+                'form_params' => ['required' => true],
             ],
             [
                 'name'  => 'billdate',
@@ -318,6 +332,7 @@ class PluginOrderBill extends CommonDropdown
         foreach ($groups as &$group) {
             $group['actions'] = $canedit ? $order_item->dropdownBillItemsActions($order->getID(), false) : '';
         }
+
         unset($group);
 
         TemplateRenderer::getInstance()->display('@order/bill_orders.html.twig', [
@@ -359,6 +374,7 @@ class PluginOrderBill extends CommonDropdown
                         if (class_exists($type_class)) {
                             $type = htmlescape(Dropdown::getDropdownName(getTableForItemType($type_class), (int) $data['types_id']));
                         }
+
                         if (class_exists($model_class)) {
                             $model = htmlescape(Dropdown::getDropdownName(getTableForItemType($model_class), (int) $data['models_id']));
                         }

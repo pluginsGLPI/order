@@ -100,6 +100,7 @@ if (!empty($_GET["popup"]) && $_GET["popup"] == 1) {
 if ($_GET['id'] == "") {
     $_GET['id'] = -1;
 }
+
 $_GET['item'] = $_GET['itemtype'];
 $reference->display($_GET);
 

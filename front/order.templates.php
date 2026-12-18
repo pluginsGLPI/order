@@ -54,6 +54,7 @@ if (isset($_POST['purge'])) {
     if (!$order->fields['is_template']) {
         throw new AccessDeniedHttpException();
     }
+
     $order->delete(['id' => $id], true);
     Html::back();
 }

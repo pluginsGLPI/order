@@ -1913,7 +1913,7 @@ class PluginOrderOrder_Item extends CommonDBRelation // phpcs:ignore
      *
      * @param bool $display false to return the HTML instead of printing it
      *
-     * @return string|void
+     * @return string|null
      */
     public function dropdownBillItemsActions($orders_id, bool $display = true)
     {
@@ -1940,7 +1940,9 @@ class PluginOrderOrder_Item extends CommonDBRelation // phpcs:ignore
         if (!$display) {
             return $html;
         }
+
         echo $html;
+        return null;
     }
 
 

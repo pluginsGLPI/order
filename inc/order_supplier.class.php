@@ -28,7 +28,7 @@
  * -------------------------------------------------------------------------
  */
 
-
+use Glpi\Application\View\TemplateRenderer;
 
 class PluginOrderOrder_Supplier extends CommonDBChild // phpcs:ignore
 {
@@ -134,161 +134,81 @@ class PluginOrderOrder_Supplier extends CommonDBChild // phpcs:ignore
     }
 
 
+    /**
+     * Supplier detail of an order: its supplier (the one of the order), its quote and order
+     * numbers (templates/order_supplier_form.html.twig)
+     */
     public function showForm($ID, $options = [])
     {
-        $plugin_order_orders_id = -1;
-        if (isset($options['plugin_order_orders_id'])) {
-            $plugin_order_orders_id = $options['plugin_order_orders_id'];
-        }
+        $orders_id = (int) ($options['plugin_order_orders_id'] ?? -1);
 
         $this->initForm($ID, $options);
-        $this->showFormHeader($options);
-        $PluginOrderOrder = new PluginOrderOrder();
-        $PluginOrderOrder->getFromDB($plugin_order_orders_id);
-        echo Html::hidden('plugin_order_orders_id', ['value' => $plugin_order_orders_id]);
-        echo Html::hidden('entities_id', ['value' => $PluginOrderOrder->getEntityID()]);
-        echo Html::hidden('is_recursive', ['value' => (int) $PluginOrderOrder->isRecursive()]);
+        $order = new PluginOrderOrder();
+        $order->getFromDB($orders_id);
 
-        echo "<tr class='tab_bg_1'>";
-        echo "<td>" . __s("Supplier") . ": </td>";
-        $supplier = $PluginOrderOrder->fields["suppliers_id"];
-        if ($ID > 0) {
-            $supplier = $this->fields["suppliers_id"];
-        }
+        $suppliers_id = (int) ($ID > 0 ? $this->fields['suppliers_id'] : ($order->fields['suppliers_id'] ?? 0));
+        $supplier     = new Supplier();
+        $supplier_html = $supplier->getFromDB($suppliers_id) && $supplier->can($suppliers_id, READ)
+            ? $supplier->getLink()
+            : htmlescape(Dropdown::getDropdownName('glpi_suppliers', $suppliers_id));
 
-        echo "<td>";
-        $link = Toolbox::getItemTypeFormURL('Supplier');
-        echo '<a href="' . $link . "?id=" . $supplier . '">'
-         . Dropdown::getDropdownName("glpi_suppliers", $supplier) . "</a></td>";
-        echo Html::hidden('suppliers_id', ['value' => $supplier]);
-        echo "</td>";
+        $options['candel']      = false;
+        $options['entities_id'] = $order->getEntityID();
 
-        /* number of quote */
-        echo "<td>" . __s("Quote number", "order") . ": </td><td>";
-        echo Html::input(
-            'num_quote',
-            [
-                'value' => $this->fields['num_quote'],
-            ],
-        );
-        echo "</td>";
+        TemplateRenderer::getInstance()->display('@order/order_supplier_form.html.twig', [
+            'item'          => $this,
+            'params'        => $options,
+            'orders_id'     => $orders_id,
+            'is_recursive'  => (int) $order->isRecursive(),
+            'suppliers_id'  => $suppliers_id,
+            'supplier_html' => $supplier_html,
+        ]);
 
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1'>";
-        echo "</td><td colspan='2'></td>";
-
-        /* num order supplier */
-        echo "<td>" . __s("Order number") . ": </td><td>";
-        echo Html::input(
-            'num_order',
-            [
-                'value' => $this->fields['num_order'],
-            ],
-        );
-        echo "</td>";
-
-        echo "</tr>";
-
-        $options['candel'] = false;
-        $this->showFormButtons($options);
         return true;
     }
 
 
+    /**
+     * Tab "Supplier Detail" of an order: its supplier details, which may be deleted
+     * (templates/order_supplier_list.html.twig)
+     */
     public static function showOrderSupplierInfos($ID)
     {
-
         $order = new PluginOrderOrder();
         $order->getFromDB($ID);
 
         Session::initNavigateListItems(
             self::class,
-            __s("Order", "order") . " = " . $order->fields["name"],
+            __("Order", "order") . " = " . $order->fields["name"],
         );
 
-        $candelete = $order->can($ID, UPDATE);
-        $rand      = mt_rand();
-
         $link = Toolbox::getItemTypeFormURL(self::class);
-
-        echo sprintf("<form method='post' name='show_supplierinfos%d' id='show_supplierinfos%d' ", $rand, $rand)
-            . 'action="' . $link . '">';
-        echo "<div class='center'>";
-        echo Html::hidden('plugin_order_orders_id', ['value' => $ID]);
-
-        $table = self::getTable();
-        $nb_elements = countElementsInTable($table, ['plugin_order_orders_id' => $ID]);
-
-        if ($nb_elements > 0) {
-            echo "<table class='tab_cadre_fixe'>";
-            echo "<tr><th colspan='4'>" . __s("Supplier Detail", "order") . "</th></tr>";
-            echo "<tr>";
-            echo "<th>&nbsp;</th>";
-            echo "<th>" . __s("Supplier") . "</th>";
-            echo "<th>" . __s("Quote number", "order") . "</th>";
-            echo "<th>" . __s("Order number") . "</th>";
-            echo "</tr>";
-
-            $data = getAllDataFromTable($table, ['plugin_order_orders_id' => $ID]);
-            foreach ($data as $cur) {
-                Session::addToNavigateListItems(self::class, $cur['id']);
-                echo Html::hidden("item[" . $cur["id"] . "]", ['value' => $ID]);
-                echo "<tr class='tab_bg_1 center'>";
-                echo "<td>";
-                if ($candelete) {
-                    echo "<input type='checkbox' name='check[" . $cur["id"] . "]'";
-                    if (
-                        isset($_POST['check'])
-                        && (
-                            is_string($_POST['check'])
-                            && $_POST['check'] == 'all'
-                            || (
-                                is_array($_POST['check']) && isset($_POST['check']['all'])
-                            )
-                        )
-                    ) {
-                        echo " checked ";
-                    }
-
-                    echo ">";
-                }
-
-                echo "</td>";
-                echo "<td><a href='" . $link . "?id=" . $cur["id"] . "&plugin_order_orders_id=" . $ID . "'>"
-                . Dropdown::getDropdownName("glpi_suppliers", $cur["suppliers_id"]) . "</a></td>";
-                echo "<td>" . htmlentities((string) $cur["num_quote"], ENT_QUOTES, "UTF-8") . "</td>";
-                echo "<td>" . htmlentities((string) $cur["num_order"], ENT_QUOTES, "UTF-8") . "</td>";
-                echo "</tr>";
-            }
-
-            echo "</table></div>";
-
-            if ($candelete) {
-                $formname = 'show_supplierinfos' . $rand;
-                echo "<table width='950px'>";
-                $arrow = "fas fa-level-up-alt";
-
-                echo "<tr>";
-                echo sprintf("<td><i class='%s fa-flip-horizontal fa-lg mx-2'></i></td>", $arrow);
-                echo "<td class='center' style='white-space:nowrap;'>";
-                echo sprintf("<a data-order-mark-checkboxes='%s' href='#'>", htmlescape($formname)) . __s('Check all') . "</a></td>";
-                echo "<td>/</td>";
-                echo "<td class='center' style='white-space:nowrap;'>";
-                echo sprintf("<a data-order-unmark-checkboxes='%s' href='#'>", htmlescape($formname)) . __s('Uncheck all') . "</a></td>";
-                echo "<td class='left' width='80%'>";
-
-                echo "<input type='submit' name='delete' ";
-                echo 'value="' . addslashes(_sx('button', 'Delete permanently')) . "\" class='btn btn-primary'>&nbsp;";
-                echo "</td></tr>";
-                echo "</table>";
-            }
+        $rows = [];
+        foreach (getAllDataFromTable(self::getTable(), ['plugin_order_orders_id' => $ID]) as $cur) {
+            Session::addToNavigateListItems(self::class, $cur['id']);
+            $rows[] = [
+                'id'        => (int) $cur['id'],
+                'url'       => $link . '?id=' . $cur['id'] . '&plugin_order_orders_id=' . $ID,
+                'supplier'  => Dropdown::getDropdownName('glpi_suppliers', $cur['suppliers_id']),
+                'num_quote' => (string) $cur['num_quote'],
+                'num_order' => (string) $cur['num_order'],
+            ];
         }
 
-        Html::closeForm();
+        TemplateRenderer::getInstance()->display('@order/order_supplier_list.html.twig', [
+            'rows'      => $rows,
+            'orders_id' => (int) $ID,
+            'candelete' => $order->can($ID, UPDATE),
+            'form_url'  => $link,
+            'rand'      => mt_rand(),
+        ]);
     }
 
 
+    /**
+     * Delivered items of the orders of a supplier, by entity and delivery status, on the
+     * supplier (templates/supplier_deliveries.html.twig)
+     */
     public static function showDeliveries($suppliers_id)
     {
         /** @var DBmysql $DB */
@@ -318,43 +238,22 @@ class PluginOrderOrder_Supplier extends CommonDBChild // phpcs:ignore
                 'glpi_plugin_order_orders_items.plugin_order_deliverystates_id',
             ],
         ];
-        $result = $DB->request($criteria);
-        $nb     = count($result);
 
-        echo "<br><div class='center'>";
-        echo "<table class='tab_cadre_fixe'>";
-        echo "<tr>";
-        echo "<th>" . __s("Entity") . "</th>";
-        echo "<th>" . __s("Delivery statistics", "order") . "</th>";
-        echo "</tr>";
-
-        if ($nb !== 0) {
-            foreach ($result as $data) {
-                $ref               = $data["ref"];
-                $entities_id       = $data["entities_id"];
-                $deliverystates_id = $data["sid"];
-                echo "<tr class='tab_bg_1'>";
-                echo "<td>";
-                echo Dropdown::getDropdownName("glpi_entities", $entities_id);
-                echo "</td>";
-                if ($deliverystates_id > 0) {
-                    $name = Dropdown::getDropdownName(
-                        "glpi_plugin_order_deliverystates",
-                        $deliverystates_id,
-                    );
-                } else {
-                    $name = __s("No specified status", "order");
-                }
-
-                echo "<td>" . $name . "&nbsp;:" . $ref . "</td>";
-                echo "</tr>";
-            }
+        $rows = [];
+        foreach ($DB->request($criteria) as $data) {
+            $rows[] = [
+                'entity' => Dropdown::getDropdownName('glpi_entities', $data['entities_id']),
+                'state'  => $data['sid'] > 0
+                    ? Dropdown::getDropdownName('glpi_plugin_order_deliverystates', $data['sid'])
+                    : __('No specified status', 'order'),
+                'count'  => (int) $data['ref'],
+            ];
         }
 
-        echo "</table>";
-        echo "</div>";
+        TemplateRenderer::getInstance()->display('@order/supplier_deliveries.html.twig', [
+            'rows' => $rows,
+        ]);
     }
-
 
     public static function install(Migration $migration)
     {
@@ -484,14 +383,14 @@ class PluginOrderOrder_Supplier extends CommonDBChild // phpcs:ignore
     public function getTabNameForItem(CommonGLPI $item, $withtemplate = 0)
     {
         if ($item instanceof Supplier) {
-            return [1 => __s("Orders", "order")];
+            return [1 => self::createTabEntry(__("Orders", "order"), 0, null, PluginOrderOrder::getIcon())];
         }
 
         if ($item instanceof PluginOrderOrder) {
             $config = PluginOrderConfig::getConfig();
             if ($config->canUseSupplierInformations() && $item->fields['suppliers_id']) {
                 return self::createTabEntry(
-                    __s("Supplier Detail", "order"),
+                    __("Supplier Detail", "order"),
                     0,
                     null,
                     self::getIcon(),
