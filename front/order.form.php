@@ -478,9 +478,9 @@ if (isset($_POST["add"])) {
     }
 
     Html::back();
-} elseif (isset($_GET['unlink_order'])) {
-    $pluginOrderOrder->check($_GET['id'], UPDATE);
-    $pluginOrderOrder->unlinkBudget($_GET['id']);
+} elseif (isset($_POST['unlink_order'])) {
+    $pluginOrderOrder->check((int) $_POST['id'], UPDATE);
+    $pluginOrderOrder->unlinkBudget((int) $_POST['id']);
     Html::back();
 } else {
     $pluginOrderOrder->checkGlobal(READ);

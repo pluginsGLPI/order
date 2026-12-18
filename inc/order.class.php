@@ -1299,71 +1299,70 @@ class PluginOrderOrder extends CommonDBTM
     {
         $this->getFromDB($orders_id);
 
-        echo "<form method='post' name='form' action=\"" . Toolbox::getItemTypeFormURL('PluginOrderOrder') . '">';
-        echo "<div align='center'><table class='tab_cadre_fixe'>";
-        echo "<tr class='tab_bg_2'><th colspan='3'>"
-         . __s("Validation process", "order") . "</th></tr>";
+        $can_display = $this->can($orders_id, READ) && $this->canDisplayValidationForm($orders_id);
+        $has_details = $can_display && $this->checkIfDetailExists($orders_id);
 
-        if ($this->can($orders_id, READ) && $this->canDisplayValidationForm($orders_id)) {
-            if ($this->checkIfDetailExists($orders_id)) {
-                echo "<tr class='tab_bg_1'>";
-                echo "<td valign='top' align='right'>";
-                echo __s("Comments") . ":&nbsp;";
-                echo "</td>";
-                echo "<td valign='top' align='left'>";
-                echo "<textarea cols='40' rows='4' name='comment'></textarea>";
-                echo "</td>";
+        // Buttons of the validation process: name, label, confirmation and style
+        $buttons = [];
+        if ($has_details) {
+            if ($this->canCancelOrder()) {
+                $buttons[] = [
+                    'name'    => 'cancel_order',
+                    'label'   => __("Cancel order", "order"),
+                    'confirm' => __("Do you really want to cancel this order ? This option is irreversible !", "order"),
+                    'class'   => 'btn-outline-danger',
+                    'icon'    => 'ti ti-ban',
+                ];
+            }
 
-                echo "<td align='center'>";
-                echo Html::hidden('id', ['value' => $orders_id]);
+            if ($this->canValidateOrder()) {
+                $buttons[] = [
+                    'name'    => 'validate',
+                    'label'   => __("Validate order", "order"),
+                    'confirm' => null,
+                    'class'   => 'btn-success',
+                    'icon'    => 'ti ti-check',
+                ];
+            }
 
-                $link = "";
+            if ($this->canCancelValidationRequest()) {
+                $buttons[] = [
+                    'name'    => 'cancel_waiting_for_approval',
+                    'label'   => __("Cancel ask for validation", "order"),
+                    'confirm' => __("Do you want to cancel the validation approval ?", "order"),
+                    'class'   => 'btn-outline-secondary',
+                    'icon'    => 'ti ti-arrow-back-up',
+                ];
+            }
 
-                if ($this->canCancelOrder()) {
-                    echo "<input type='submit' data-order-confirm=\""
-                    . __s("Do you really want to cancel this order ? This option is irreversible !", "order")
-                    . "\" name='cancel_order' value=\"" . __s("Cancel order", "order") . "\" class='submit'>";
-                    $link = "<br><br>";
-                }
+            if ($this->canDoValidationRequest()) {
+                $buttons[] = [
+                    'name'    => 'waiting_for_approval',
+                    'label'   => __("Ask for validation", "order"),
+                    'confirm' => null,
+                    'class'   => 'btn-primary',
+                    'icon'    => 'ti ti-send',
+                ];
+            }
 
-                if ($this->canValidateOrder()) {
-                    echo $link . "<input type='submit' name='validate' value=\""
-                    . __s("Validate order", "order") . "\" class='submit'>";
-                    $link = "<br><br>";
-                }
-
-                if ($this->canCancelValidationRequest()) {
-                    echo $link . "<input type='submit' data-order-confirm=\""
-                    . __s("Do you want to cancel the validation approval ?", "order")
-                    . "\" name='cancel_waiting_for_approval' value=\""
-                    . __s("Cancel ask for validation", "order") . "\" class='submit'>";
-                    $link = "<br><br>";
-                }
-
-                if ($this->canDoValidationRequest()) {
-                    echo $link . "<input type='submit' name='waiting_for_approval' value=\""
-                    . __s("Ask for validation", "order") . "\" class='submit'>";
-                    $link = "<br><br>";
-                }
-
-                if ($this->canUndoValidation()) {
-                    echo $link . "<input type='submit' data-order-confirm=\""
-                    . __s("Do you really want to edit the order ?", "order")
-                    . "\" name='undovalidation' value=\""
-                    . __s("Edit order", "order") . "\" class='submit'>";
-                    $link = "<br><br>";
-                }
-
-                echo "</td>";
-                echo "</tr>";
-            } else {
-                echo "<tr class='tab_bg_2 center'><td>"
-                . __s("Thanks to add at least one equipment on your order.", "order") . "</td></tr>";
+            if ($this->canUndoValidation()) {
+                $buttons[] = [
+                    'name'    => 'undovalidation',
+                    'label'   => __("Edit order", "order"),
+                    'confirm' => __("Do you really want to edit the order ?", "order"),
+                    'class'   => 'btn-outline-warning',
+                    'icon'    => 'ti ti-pencil',
+                ];
             }
         }
 
-        echo "</table></div>";
-        Html::closeForm();
+        TemplateRenderer::getInstance()->display('@order/order_validation.html.twig', [
+            'form_url'    => Toolbox::getItemTypeFormURL(self::class),
+            'orders_id'   => (int) $orders_id,
+            'can_display' => $can_display,
+            'has_details' => $has_details,
+            'buttons'     => $buttons,
+        ]);
     }
 
 
@@ -1731,38 +1730,26 @@ class PluginOrderOrder extends CommonDBTM
         global $DB;
 
         $table = self::getTable();
+        // Visible orders of the budget
         $criteria = [
             'FROM' => $table,
             'WHERE' => [
-                'budgets_id' => $budgets_id,
+                'budgets_id'  => $budgets_id,
                 'is_template' => 0,
-            ],
-            'ORDER' => ['entities_id', 'name'],
+            ] + getEntitiesRestrictCriteria($table, '', '', true),
         ];
-        $result = $DB->request($criteria);
 
-        echo "<div class='center'>";
-        if (($nb = count($result)) !== 0) {
-            $start       = $_REQUEST["start"] ?? 0;
-            // For pagination, we need to create a limited query
-            $criteria_limited = $criteria;
-            $criteria_limited['START'] = (int) $start;
-            $criteria_limited['LIMIT'] = (int) $_SESSION['glpilist_limit'];
-            $result_limited = $DB->request($criteria_limited);
+        $nb    = countElementsInTable($table, $criteria['WHERE']);
+        $start = (int) ($_REQUEST["start"] ?? 0);
+        $rows  = [];
+        $link  = Toolbox::getItemTypeFormURL(self::class);
 
-            Html::printAjaxPager(__s("Linked orders", "order"), $start, $nb);
-
-            echo "<table class='tab_cadre_fixe'>";
-            echo "<tr>";
-            echo "<th style='width:15%;'>" . _sn("Action", "Actions", 2) . "</th>";
-            echo "<th>" . __s("Name") . "</th>";
-            echo "<th>" . __s("Order status", "order") . "</th>";
-            echo "<th>" . __s("Entity") . "</th>";
-            echo "<th>" . __s("Price tax free", "order") . "</th>";
-            echo "<th>" . __s("Price ATI", "order") . "</th>";
-            echo "</tr>";
-
-            $orders = iterator_to_array($result_limited, false);
+        if ($nb > 0) {
+            $orders = iterator_to_array($DB->request($criteria + [
+                'ORDER' => ['entities_id', 'name'],
+                'START' => $start,
+                'LIMIT' => (int) $_SESSION['glpilist_limit'],
+            ]), false);
 
             // Prices of the displayed orders, in one query
             $all_prices = [];
@@ -1784,13 +1771,13 @@ class PluginOrderOrder extends CommonDBTM
                 }
             }
 
-            $PluginOrderOrder_Item = new PluginOrderOrder_Item();
+            $order_item   = new PluginOrderOrder_Item();
+            $order        = new self();
             $tax_rates    = [];
             $state_names  = [];
             $entity_names = [];
-            $total = 0;
             foreach ($orders as $data) {
-                $prices = $all_prices[$data["id"]] ?? ['priceTTC' => null, 'priceHT' => null];
+                $prices = $all_prices[$data["id"]] ?? ['priceTTC' => 0, 'priceHT' => 0];
 
                 if (!isset($tax_rates[$data["plugin_order_ordertaxes_id"]])) {
                     $tax = new PluginOrderOrderTax();
@@ -1798,69 +1785,52 @@ class PluginOrderOrder extends CommonDBTM
                     $tax_rates[$data["plugin_order_ordertaxes_id"]] = $tax->getRate();
                 }
 
-                $postagewithTVA        = $PluginOrderOrder_Item->getPricesATI(
+                $postage_ati = $order_item->getPricesATI(
                     $data["port_price"],
                     $tax_rates[$data["plugin_order_ordertaxes_id"]],
                 );
 
-                //if state is cancel do not decremente total already use
-                if ($data['plugin_order_orderstates_id'] !== PluginOrderOrderState::CANCELED) {
-                    $total += $prices["priceHT"];
-                }
-
-                $link   = Toolbox::getItemTypeFormURL(self::class);
-
-                echo "<tr class='tab_bg_1' align='center'>";
-                echo "<td>";
-                echo '<a href="' . $link . "?unlink_order=unlink_order&id=" . $data["id"] . '">'
-                 . __s("Unlink", "order") . "</a>";
-                echo "</td>";
-                echo "<td>";
-
-                if (self::canView()) {
-                    echo '<a href="' . $link . "?id=" . $data["id"] . '">' . htmlescape($data["name"]) . "</a>";
-                } else {
-                    echo htmlescape($data["name"]);
-                }
-
-                echo "</td>";
-
-                echo "<td>";
-                echo $state_names[$data["plugin_order_orderstates_id"]] ??= Dropdown::getDropdownName(
-                    PluginOrderOrderState::getTable(),
-                    $data["plugin_order_orderstates_id"],
-                );
-                echo "</td>";
-
-                echo "<td>";
-                echo $entity_names[$data["entities_id"]] ??= Dropdown::getDropdownName("glpi_entities", $data["entities_id"]);
-                echo "</td>";
-
-                echo "<td>";
-                echo Html::formatNumber($prices["priceHT"]);
-                echo "</td>";
-
-                echo "<td>";
-                echo Html::formatNumber($prices["priceTTC"] + $postagewithTVA);
-                echo "</td>";
-
-                echo "</tr>";
+                $rows[] = [
+                    'id'        => (int) $data['id'],
+                    'name'      => (string) $data['name'],
+                    'url'       => self::canView() ? $link . '?id=' . $data['id'] : null,
+                    'canunlink' => $order->can($data['id'], UPDATE),
+                    'state'     => $state_names[$data["plugin_order_orderstates_id"]] ??= Dropdown::getDropdownName(
+                        PluginOrderOrderState::getTable(),
+                        (int) $data["plugin_order_orderstates_id"],
+                    ),
+                    'entity'    => $entity_names[$data["entities_id"]] ??= Dropdown::getDropdownName("glpi_entities", (int) $data["entities_id"]),
+                    'price_ht'  => Html::formatNumber((float) $prices["priceHT"]),
+                    'price_ati' => Html::formatNumber((float) $prices["priceTTC"] + $postage_ati),
+                ];
             }
-
-            echo "</table></div>";
-
-            echo "<br><div class='center'>";
-            echo "<table class='tab_cadre' width='15%'>";
-            echo "<tr class='tab_bg_2'><td>" . __s("Budget already used") . ": </td>";
-            echo "<td>";
-            echo Html::formatNumber($total) . "</td>";
-            echo "</tr>";
-            echo "</table></div>";
-        } else {
-            echo "<table class='tab_cadre_fixe'>";
-            echo "<tr><td class='center'>" . __s("No item to display") . "</td></tr>";
-            echo "</table>";
         }
+
+        // Budget already used: the tax free price of all the orders of the budget, but the canceled ones
+        $used = $DB->request([
+            'SELECT'     => ['SUM' => 'items.price_discounted AS total'],
+            'FROM'       => PluginOrderOrder_Item::getTable() . ' AS items',
+            'INNER JOIN' => [
+                $table . ' AS orders' => [
+                    'ON' => [
+                        'orders' => 'id',
+                        'items'  => 'plugin_order_orders_id',
+                    ],
+                ],
+            ],
+            'WHERE' => [
+                'orders.budgets_id'  => $budgets_id,
+                'orders.is_template' => 0,
+                ['NOT' => ['orders.plugin_order_orderstates_id' => PluginOrderOrderState::CANCELED]],
+            ],
+        ])->current();
+
+        TemplateRenderer::getInstance()->display('@order/budget_orders.html.twig', [
+            'pager'    => $nb > 0 ? Html::printAjaxPager('', $start, $nb, '', false) : '',
+            'rows'     => $rows,
+            'used'     => Html::formatNumber((float) ($used['total'] ?? 0)),
+            'form_url' => $link,
+        ]);
     }
 
 

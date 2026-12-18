@@ -423,45 +423,6 @@ class PluginOrderBill extends CommonDropdown
         ];
     }
 
-    public function queryRef($ID, $table)
-    {
-        /** @var DBmysql $DB */
-        global $DB;
-
-        $criteria = [
-            'SELECT' => [
-                'glpi_plugin_order_orders_items.id AS IDD',
-                'glpi_plugin_order_orders_items.plugin_order_references_id AS id',
-                'ref.name',
-                'ref.itemtype',
-                'ref.manufacturers_id',
-            ],
-            'FROM' => 'glpi_plugin_order_orders_items',
-            'INNER JOIN' => [
-                $table . ' AS ref' => [
-                    'ON' => [
-                        'glpi_plugin_order_orders_items' => 'plugin_order_references_id',
-                        'ref' => 'id',
-                    ],
-                ],
-            ],
-            'WHERE' => [
-                'glpi_plugin_order_orders_items.plugin_order_orders_id' => $ID,
-            ],
-            'GROUPBY' => ['glpi_plugin_order_orders_items.plugin_order_references_id'],
-            'ORDER' => ['ref.name'],
-        ];
-
-        if ($table == 'glpi_plugin_order_references') {
-            $criteria['WHERE']['glpi_plugin_order_orders_items.itemtype'] = ['NOT LIKE', 'PluginOrderReferenceFree'];
-        } else {
-            $criteria['WHERE']['glpi_plugin_order_orders_items.itemtype'] = ['LIKE', 'PluginOrderReferenceFree'];
-        }
-
-        return $DB->request($criteria);
-    }
-
-
     public static function install(Migration $migration)
     {
         /** @var DBmysql $DB */

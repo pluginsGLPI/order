@@ -1,0 +1,72 @@
+{#
+ # -------------------------------------------------------------------------
+ # Order plugin for GLPI
+ # -------------------------------------------------------------------------
+ #
+ # LICENSE
+ #
+ # This file is part of Order.
+ #
+ # Order is free software; you can redistribute it and/or modify
+ # it under the terms of the GNU General Public License as published by
+ # the Free Software Foundation; either version 3 of the License, or
+ # (at your option) any later version.
+ #
+ # Order is distributed in the hope that it will be useful,
+ # but WITHOUT ANY WARRANTY; without even the implied warranty of
+ # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ # GNU General Public License for more details.
+ #
+ # You should have received a copy of the GNU General Public License
+ # along with Order. If not, see <http://www.gnu.org/licenses/>.
+ # -------------------------------------------------------------------------
+ # @copyright Copyright (C) 2009-2023 by Order plugin team.
+ # @license   GPLv3 https://www.gnu.org/licenses/gpl-3.0.html
+ # @link      https://github.com/pluginsGLPI/order
+ # -------------------------------------------------------------------------
+ #}
+
+{#
+ # Tab "Validation" of an order (PluginOrderOrder::showValidationForm()), posted to
+ # front/order.form.php.
+ #
+ # Expected context:
+ #  - form_url, orders_id: the order
+ #  - can_display: the user may run the validation process of the order
+ #  - has_details: the order has at least one line
+ #  - buttons:     list of {name, label, confirm, class, icon} offered to the user
+ #}
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">
+            <i class="ti ti-checklist me-2" aria-hidden="true"></i>{{ __('Validation process', 'order') }}
+        </h3>
+    </div>
+    {% if can_display %}
+        {% if has_details %}
+            <form method="post" action="{{ form_url }}" data-submit-once>
+                <input type="hidden" name="id" value="{{ orders_id }}">
+                <div class="card-body">
+                    <label class="form-label" for="validation_comment{{ orders_id }}">{{ __('Comments') }}</label>
+                    <textarea class="form-control" id="validation_comment{{ orders_id }}" name="comment" rows="4"></textarea>
+                </div>
+                {% if buttons is not empty %}
+                    <div class="card-footer d-flex flex-wrap justify-content-end gap-2">
+                        {% for button in buttons %}
+                            <button type="submit" name="{{ button.name }}" value="1" class="btn {{ button.class }}"
+                                    {% if button.confirm is not null %}data-order-confirm="{{ button.confirm }}"{% endif %}>
+                                <i class="{{ button.icon }}" aria-hidden="true"></i>
+                                <span>{{ button.label }}</span>
+                            </button>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            </form>
+        {% else %}
+            <div class="card-body">
+                <div class="alert alert-info mb-0">{{ __('Thanks to add at least one equipment on your order.', 'order') }}</div>
+            </div>
+        {% endif %}
+    {% endif %}
+</div>

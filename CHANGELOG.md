@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 ### Changed
 
 - Plugin configuration split into tabs: general, default values, automatic actions when delivery, order lifecycle
-- Twig rendering of the configuration, profile rights, home page, order, product reference, bill, order supplier, reference supplier, supplier quality, delivery, order generation, preferences, document category, order line and order bills forms and tabs
+- Twig rendering of the configuration, profile rights, home page, order, product reference, bill, order supplier, reference supplier, supplier quality, delivery, order generation, preferences, document category, order line, order bills, order validation, budget orders and reference orders forms and tabs
 - A new product reference opens in the same tabbed form as a new order
 - Supplier quality marks use the GLPI star rating instead of the removed rateit library
 - The lines of a delivered reference fold under its summary, and its bulk delivery form opens in place instead of being loaded by Ajax
@@ -37,8 +37,11 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - The product reference form offers the model list for every item type that has models
 - The supplier "Supplier quality" tab now lists the surveys of the supplier orders and no longer divides by zero without survey
 - The delivery form of an order line opens with its history tab, and its read-only delivery number is no longer output as HTML
-- The "Bills" tab of an order shows the value and paid value of its bills, the manufacturer column no longer shows the entity, and a free reference no longer mixes with the catalog reference of the same id
+- The "Bills" tab of an order shows the value and paid value of its bills, and the manufacturer column no longer shows the entity
 - The order line form no longer offers a delete button that did nothing
+- The orders of a budget and of a product reference only list the orders of the visible entities, and the reference ones no longer include the free references of the same id
+- The budget already used counts all the orders of the budget instead of the displayed page, and no longer counts the canceled ones
+- Unlinking an order from a budget requires a POST request, and is only offered when the order may be updated
 
 ## [2.13.1] - 2026-12-09
 
