@@ -62,6 +62,11 @@
         </div>
     {% endif %}
 
+    {# The header of GLPI only gives the template name of a new template #}
+    {% if canedit and (params.withtemplate ?? 0) == 1 and not item.isNewItem() %}
+        {{ fields.textField('template_name', item.fields['template_name'], __('Template name'), {full_width: true}) }}
+    {% endif %}
+
     {% if canedit %}
         {{ fields.textField('name', values.name, __('Order name', 'order')) }}
         {{ fields.dateField('order_date', values.order_date, __('Date of order', 'order'), {maybeempty: true, clearable: true}) }}

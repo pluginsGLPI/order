@@ -1,0 +1,159 @@
+{#
+ # -------------------------------------------------------------------------
+ # Order plugin for GLPI
+ # -------------------------------------------------------------------------
+ #
+ # LICENSE
+ #
+ # This file is part of Order.
+ #
+ # Order is free software; you can redistribute it and/or modify
+ # it under the terms of the GNU General Public License as published by
+ # the Free Software Foundation; either version 3 of the License, or
+ # (at your option) any later version.
+ #
+ # Order is distributed in the hope that it will be useful,
+ # but WITHOUT ANY WARRANTY; without even the implied warranty of
+ # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ # GNU General Public License for more details.
+ #
+ # You should have received a copy of the GNU General Public License
+ # along with Order. If not, see <http://www.gnu.org/licenses/>.
+ # -------------------------------------------------------------------------
+ # @copyright Copyright (C) 2009-2023 by Order plugin team.
+ # @license   GPLv3 https://www.gnu.org/licenses/gpl-3.0.html
+ # @link      https://github.com/pluginsGLPI/order
+ # -------------------------------------------------------------------------
+ #}
+
+
+{#
+ # Bill wizard (front/wizard.form.php?type=bill, PluginOrderWizard::getBillContext()): supplier
+ # and order, bill, billed items, summary. The browser loads the orders of the supplier and the
+ # items of the order (ajax/wizard.php); the bill is created on the last step only.
+ #}
+
+{% import 'components/form/fields_macros.html.twig' as fields %}
+{% import '@order/wizard_macros.html.twig' as wizard %}
+
+{% set col3 = {is_horizontal: false, field_class: 'col-12 col-md-4'} %}
+{% set col2 = {is_horizontal: false, field_class: 'col-12 col-md-6'} %}
+
+{{ wizard.open('bill', __('New bill', 'order'), __('The bill is only created on the last step', 'order'),
+    'ti ti-receipt', 'orange',
+    [__('Supplier and order', 'order'), __('Bill', 'order'), __('Billed items', 'order'), __('Summary', 'order')],
+    _context) }}
+
+{# 1. Supplier and order #}
+<section class="card-body border-top" data-wizard-step data-wizard-required="suppliers_id" hidden
+         data-wizard-order="{{ values.plugin_order_orders_id }}">
+    <h3 class="mb-1">{{ __('Supplier and order', 'order') }}</h3>
+    <p class="text-secondary">{{ __('Choose the billed order: only the orders of the supplier with delivered items not billed yet are offered.', 'order') }}</p>
+    <div class="row">
+        {{ wizard.select('suppliers_id', suppliers_list, values.suppliers_id, __('Supplier'), col2|merge({required: true})) }}
+    </div>
+    <div class="form-selectgroup form-selectgroup-boxes order-wizard-choices" data-wizard-orders>
+        <label class="form-selectgroup-item m-0" data-wizard-no-order>
+            <input type="radio" name="plugin_order_orders_id" value="0" class="form-selectgroup-input" {{ values.plugin_order_orders_id == 0 ? 'checked' : '' }}>
+            <span class="form-selectgroup-label d-flex align-items-center gap-2 p-2 text-start h-100">
+                <span class="avatar avatar-sm"><i class="ti ti-file" aria-hidden="true"></i></span>
+                <span>
+                    <span class="fw-bold d-block">{{ __('Without order', 'order') }}</span>
+                    <span class="text-secondary small">{{ __('Bill alone, without billed item', 'order') }}</span>
+                </span>
+            </span>
+        </label>
+    </div>
+    <template data-wizard-text="order_detail">{{ __('%1$d item(s) to bill, %2$s tax included', 'order') }}</template>
+</section>
+
+{# 2. Bill #}
+<section class="card-body border-top" data-wizard-step data-wizard-required="number" hidden>
+    <h3 class="mb-1">{{ __('Bill', 'order') }}</h3>
+    <p class="text-secondary" data-wizard-order-label></p>
+    <div class="row">
+        {{ fields.textField('number', values.number, _x('phone', 'Number'), col3|merge({required: true})) }}
+        {{ fields.textField('name', values.name, __('Name'), col3) }}
+        {{ fields.dropdownField('PluginOrderBillType', 'plugin_order_billtypes_id', values.plugin_order_billtypes_id, __('Type'), col3) }}
+        {{ fields.dateField('billdate', values.billdate, __('Date'), col3|merge({maybeempty: true, clearable: true})) }}
+        {{ fields.dateField('validationdate', values.validationdate, __('Approval date'), col3|merge({maybeempty: true, clearable: true})) }}
+        {{ fields.dropdownField('User', 'users_id_validation', values.users_id_validation, __('Approver'), col3|merge({right: 'all'})) }}
+        {% set value_input %}
+            <input type="number" class="form-control" name="value" id="order_wizard_value" value="{{ values.value }}" step="{{ number_step }}" min="0">
+        {% endset %}
+        {{ fields.field('value', value_input, __('Value'), col3|merge({id: 'order_wizard_value', helper: __('Computed from the items checked on the next step, may be changed.', 'order')})) }}
+        {{ fields.dropdownArrayField('plugin_order_billstates_id', values.plugin_order_billstates_id, states, __('Status'), col3) }}
+        {% if multi_entities %}
+            <div class="col-12 col-md-4" data-wizard-bill-entity>
+                {{ wizard.select('entities_id', entities, values.entities_id, 'Entity'|itemtype_name(1), {is_horizontal: false, field_class: 'col-12'}, false) }}
+            </div>
+        {% else %}
+            <input type="hidden" name="entities_id" value="{{ values.entities_id }}">
+        {% endif %}
+        {{ fields.textareaField('comment', values.comment, __('Comments'), {is_horizontal: false, full_width: true}) }}
+    </div>
+</section>
+
+{# 3. Billed items #}
+<section class="card-body border-top" data-wizard-step hidden data-wizard-checked="{{ lines|json_encode }}">
+    <h3 class="mb-1">{{ __('Billed items', 'order') }}</h3>
+    <p class="text-secondary">{{ __('Delivered items of the order, not linked to a bill yet.', 'order') }}</p>
+    <div class="alert alert-info d-none" role="alert" data-wizard-no-order-info>
+        <i class="ti ti-info-circle me-1" aria-hidden="true"></i>{{ __('A bill without order has no billed item.', 'order') }}
+    </div>
+    <div class="table-responsive" data-wizard-bill-table>
+        <table class="table table-vcenter card-table border">
+            <thead>
+                <tr>
+                    <th class="w-1"><input type="checkbox" class="form-check-input" data-wizard-check-all aria-label="{{ __('Check all') }}"></th>
+                    <th>{{ __('Type') }}</th>
+                    <th>{{ __('Product reference', 'order') }}</th>
+                    <th>{{ _n('Item', 'Items', 1) }}</th>
+                    <th>{{ __('Delivery date') }}</th>
+                    <th class="text-end">{{ __('Price tax free', 'order') }}</th>
+                    <th class="text-end">{{ __('Price ATI', 'order') }}</th>
+                </tr>
+            </thead>
+            <tbody data-wizard-bill-lines>
+                <tr><td colspan="7" class="text-secondary text-center">{{ __('No delivered item to bill', 'order') }}</td></tr>
+            </tbody>
+            <tfoot>
+                <tr class="fw-bold">
+                    <td colspan="5" class="text-end" data-wizard-bill-count></td>
+                    <td class="text-end" data-wizard-bill-total="ht"></td>
+                    <td class="text-end" data-wizard-bill-total="ati"></td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+    <div class="alert alert-warning mt-3 d-none" role="alert" data-wizard-value-gap>
+        <i class="ti ti-alert-triangle me-1" aria-hidden="true"></i><span data-wizard-value-gap-text></span>
+        <button type="button" class="btn btn-sm btn-outline-warning ms-2" data-wizard-use-total>{{ __('Use the total', 'order') }}</button>
+    </div>
+    <template data-wizard-text="no_line">{{ __('No delivered item to bill', 'order') }}</template>
+    <template data-wizard-text="checked">{{ __('%d item(s) checked', 'order') }}</template>
+    <template data-wizard-text="gap">{{ __('The value of the bill (%1$s) differs from the total of the checked items (%2$s).', 'order') }}</template>
+    <template data-wizard-text="to_link">{{ __('To be created or linked', 'order') }}</template>
+</section>
+
+{# 4. Summary #}
+<section class="card-body border-top" data-wizard-step data-wizard-summary hidden>
+    <h3 class="mb-1">{{ __('Summary', 'order') }}</h3>
+    <p class="text-secondary">{{ __('Check before creating the bill.', 'order') }}</p>
+    <div class="row g-3">
+        {{ wizard.recapBox(__('Bill', 'order'), 'ti ti-receipt', 1, {
+            number: _x('phone', 'Number'),
+            name: __('Name'),
+            billdate: __('Date'),
+            plugin_order_billstates_id: __('Status'),
+            value: __('Value'),
+        }) }}
+        {{ wizard.recapBox(__('Order', 'order'), 'ti ti-shopping-cart', 0, {
+            suppliers_id: __('Supplier'),
+            plugin_order_orders_id: __('Order', 'order'),
+            _billed: __('Billed items', 'order'),
+        }) }}
+    </div>
+</section>
+
+{{ wizard.close(__('Create the bill', 'order')) }}

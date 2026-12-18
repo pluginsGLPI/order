@@ -144,7 +144,7 @@ class PluginOrderOrder extends CommonDBTM
 
 
     /**
-     * Templates offered when adding an order (front/order.templates.php): those of the active
+     * Templates offered by the order wizard: those of the active
      * entities, with their links and whether they may be updated or deleted
      *
      * @return list<array{id: int, name: string, entity: string, url_add: string, url_edit: string, can_edit: bool, can_delete: bool}>

@@ -9,8 +9,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Added
 
-- Order templates can be deleted from the template choice shown when adding an order
 - Colored cards for orders, product references and bills on the plugin home page
+- Plugin home page with state badges and to-do lists: orders to receive, delivered items to create or link, late orders, references without supplier, delivered items not billed, unpaid bills
+- Step-by-step wizards to create an order (template, supplier, information, lines, summary), a product reference (type with its existing references, specifications, suppliers) and a bill (supplier, order, billed items)
+- The "+" button of the orders, references and bills lists opens the matching wizard
 
 ### Changed
 

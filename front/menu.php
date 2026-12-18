@@ -33,32 +33,8 @@ use Glpi\Exception\Http\AccessDeniedHttpException;
 
 Session::checkLoginUser();
 
-// The lists of the plugin the user may view, each card in its own colour
-$entries = [];
-foreach (
-    [
-        PluginOrderOrder::class     => [__('Orders', 'order'), 'blue'],
-        PluginOrderReference::class => [__('Products references', 'order'), 'green'],
-        PluginOrderBill::class      => [__('Bills', 'order'), 'orange'],
-    ] as $itemtype => [$label, $color]
-) {
-    if ($itemtype::canView()) {
-        $entries[] = [
-            'label' => $label,
-            'icon'  => $itemtype::getIcon(),
-            'url'   => $itemtype::getSearchURL(),
-            'color' => $color,
-        ];
-    }
-}
-
-if ($entries === []) {
+if (!PluginOrderOrder::canView() && !PluginOrderReference::canView() && !PluginOrderBill::canView()) {
     throw new AccessDeniedHttpException();
-}
-
-// If there's only one possibility, do not display menu!
-if (count($entries) === 1) {
-    Html::redirect($entries[0]['url']);
 }
 
 Html::header(
@@ -68,8 +44,7 @@ Html::header(
     "PluginOrderMenu",
 );
 
-TemplateRenderer::getInstance()->display('@order/menu.html.twig', [
-    'entries' => $entries,
-]);
+// The state of the orders, references and bills the user may view, and what remains to be done
+TemplateRenderer::getInstance()->display('@order/dashboard.html.twig', PluginOrderDashboard::getContext());
 
 Html::footer();

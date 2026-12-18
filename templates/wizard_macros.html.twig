@@ -1,0 +1,129 @@
+{#
+ # -------------------------------------------------------------------------
+ # Order plugin for GLPI
+ # -------------------------------------------------------------------------
+ #
+ # LICENSE
+ #
+ # This file is part of Order.
+ #
+ # Order is free software; you can redistribute it and/or modify
+ # it under the terms of the GNU General Public License as published by
+ # the Free Software Foundation; either version 3 of the License, or
+ # (at your option) any later version.
+ #
+ # Order is distributed in the hope that it will be useful,
+ # but WITHOUT ANY WARRANTY; without even the implied warranty of
+ # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ # GNU General Public License for more details.
+ #
+ # You should have received a copy of the GNU General Public License
+ # along with Order. If not, see <http://www.gnu.org/licenses/>.
+ # -------------------------------------------------------------------------
+ # @copyright Copyright (C) 2009-2023 by Order plugin team.
+ # @license   GPLv3 https://www.gnu.org/licenses/gpl-3.0.html
+ # @link      https://github.com/pluginsGLPI/order
+ # -------------------------------------------------------------------------
+ #}
+
+
+{#
+ # Parts shared by the wizards (templates/wizard_*.html.twig, public/js/order_wizard.js): the
+ # opening of the form with its header and steps, its footer, and a box of the summary.
+ #}
+
+{% macro open(type, title, subtitle, icon, color, steps, context) %}
+    <form method="post" action="{{ context.form_url }}" class="container-lg my-3" novalidate
+          data-order-wizard="{{ type }}"
+          data-order-wizard-ajax="{{ context.ajax_url }}"
+          data-order-wizard-step="{{ context.step }}"
+          data-order-wizard-number="{{ context.number_format|json_encode }}">
+        <input type="hidden" name="type" value="{{ type }}">
+        <template data-wizard-text="mandatory">{{ __('Mandatory fields are not filled. Please correct: %s') }}</template>
+        <template data-wizard-text="none">{{ __('None') }}</template>
+        <template data-wizard-text="position">{{ __('Step %1$d of %2$d', 'order') }}</template>
+        <div class="card">
+            <div class="card-status-top bg-{{ color }}"></div>
+            <div class="card-header gap-3">
+                <span class="avatar avatar-md bg-{{ color }}-lt text-{{ color }}"><i class="{{ icon }} fs-2" aria-hidden="true"></i></span>
+                <div>
+                    <h2 class="card-title mb-0">{{ title }}</h2>
+                    <div class="text-secondary small">{{ subtitle }}</div>
+                </div>
+                <a class="btn btn-ghost-secondary ms-auto" href="{{ context.cancel_url }}">
+                    <i class="ti ti-x me-1" aria-hidden="true"></i>{{ __('Cancel') }}
+                </a>
+            </div>
+            <div class="card-body pb-0">
+                <ul class="steps steps-counter steps-{{ color }} border-0 ps-0 my-2">
+                    {% for label in steps %}
+                        <li class="step-item" data-wizard-mark>{{ label }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+{% endmacro %}
+
+{% macro close(finish_label) %}
+            <div class="card-footer d-flex align-items-center gap-2">
+                <button type="button" class="btn btn-outline-secondary" data-wizard-prev>
+                    <i class="ti ti-chevron-left me-1" aria-hidden="true"></i>{{ __('Previous') }}
+                </button>
+                <span class="text-secondary small" data-wizard-position></span>
+                <div class="ms-auto d-flex gap-2">
+                    <button type="button" class="btn btn-primary" data-wizard-next>
+                        {{ __('Next') }}<i class="ti ti-chevron-right ms-1" aria-hidden="true"></i>
+                    </button>
+                    <button type="submit" class="btn btn-success d-none" name="create" value="1" data-wizard-finish>
+                        <i class="ti ti-check me-1" aria-hidden="true"></i>{{ finish_label }}
+                    </button>
+                </div>
+            </div>
+        </div>
+    </form>
+    {{ call('Html::script', ['/plugins/order/js/order_wizard.js', {type: 'module'}, false])|raw }}
+{% endmacro %}
+
+{#
+ # A box of the summary: rows of a label and the value of a field of the form, filled by the
+ # browser (data-wizard-value: name of the field), and a link back to the step
+ #}
+{% macro recapBox(title, icon, goto, rows) %}
+    <div class="col-12 col-lg-6">
+        <div class="card card-sm h-100">
+            <div class="card-header">
+                <h4 class="card-title"><i class="{{ icon }} me-2" aria-hidden="true"></i>{{ title }}</h4>
+                <div class="card-actions">
+                    <a href="#" class="small" data-wizard-goto="{{ goto }}">{{ __('Edit') }}</a>
+                </div>
+            </div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    {% for name, label in rows %}
+                        <dt class="col-5 fw-normal text-secondary" data-wizard-recap-row>{{ label }}</dt>
+                        <dd class="col-7 mb-1" data-wizard-value="{{ name }}"></dd>
+                    {% endfor %}
+                </dl>
+            </div>
+        </div>
+    </div>
+{% endmacro %}
+
+{#
+ # Native list of options {id, name}: the wizard follows its changes, which select2 only gives as
+ # jQuery events
+ #}
+{% macro select(name, options, value, label, field_options = {}, empty = true) %}
+    {% import 'components/form/fields_macros.html.twig' as fields %}
+    {% set id = 'order_wizard_' ~ name|trim('_') %}
+    {% set select %}
+        <select class="form-select" name="{{ name }}" id="{{ id }}">
+            {% if empty %}
+                <option value="0">{{ constant('Dropdown::EMPTY_VALUE') }}</option>
+            {% endif %}
+            {% for option in options %}
+                <option value="{{ option.id }}" {{ option.id == value ? 'selected' : '' }}>{{ option.name }}</option>
+            {% endfor %}
+        </select>
+    {% endset %}
+    {{ fields.field(name, select, label, field_options|merge({id: id})) }}
+{% endmacro %}

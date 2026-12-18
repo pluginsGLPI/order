@@ -107,3 +107,123 @@ label.order_ma {
    display: block;
    margin-top: 10px;
 }
+
+/* Home page (templates/dashboard.html.twig): colour of a badge or a tile */
+.order-c-secondary { --order-c: var(--tblr-secondary); }
+.order-c-yellow { --order-c: var(--tblr-yellow); }
+.order-c-azure { --order-c: var(--tblr-azure); }
+.order-c-purple { --order-c: var(--tblr-purple); }
+.order-c-teal { --order-c: var(--tblr-teal); }
+.order-c-green { --order-c: var(--tblr-green); }
+.order-c-red { --order-c: var(--tblr-red); }
+.order-c-orange { --order-c: var(--tblr-orange); }
+.order-c-blue { --order-c: var(--tblr-blue); }
+
+/* State badge: a link to the filtered list */
+.order-dash-badge {
+   display: inline-flex;
+   align-items: center;
+   gap: .45rem;
+   border: 1px solid var(--tblr-border-color);
+   border-radius: 999px;
+   padding: .2rem .35rem .2rem .7rem;
+   color: var(--tblr-body-color);
+   white-space: nowrap;
+}
+
+.order-dash-badge:hover {
+   text-decoration: none;
+   border-color: var(--order-c);
+   background: color-mix(in srgb, var(--order-c) 6%, transparent);
+}
+
+.order-dash-badge .order-dash-dot {
+   width: 8px;
+   height: 8px;
+   border-radius: 50%;
+   background: var(--order-c);
+}
+
+.order-dash-badge .order-dash-count {
+   min-width: 1.7rem;
+   text-align: center;
+   font-weight: 600;
+   font-size: .8rem;
+   border-radius: 999px;
+   padding: .05rem .45rem;
+   color: var(--order-c);
+   background: color-mix(in srgb, var(--order-c) 14%, transparent);
+}
+
+.order-dash-badge.order-dash-zero {
+   color: var(--tblr-secondary);
+}
+
+.order-dash-badge.order-dash-zero .order-dash-count {
+   color: var(--tblr-secondary);
+   background: var(--tblr-bg-surface-secondary);
+}
+
+/* Tile of a list of things to be done, unfolding the list */
+.order-dash-todo {
+   display: flex;
+   align-items: center;
+   gap: .7rem;
+   width: 100%;
+   text-align: start;
+   border: 1px solid var(--tblr-border-color);
+   border-left: 4px solid var(--order-c);
+   border-radius: var(--tblr-border-radius);
+   padding: .6rem .8rem;
+   background: color-mix(in srgb, var(--order-c) 5%, transparent);
+   color: var(--tblr-body-color);
+}
+
+.order-dash-todo:hover {
+   background: color-mix(in srgb, var(--order-c) 10%, transparent);
+}
+
+.order-dash-todo[aria-expanded="true"] {
+   box-shadow: 0 0 0 2px color-mix(in srgb, var(--order-c) 40%, transparent);
+}
+
+.order-dash-todo .order-dash-big {
+   font-size: 1.45rem;
+   font-weight: 700;
+   min-width: 2.2rem;
+   text-align: center;
+   color: var(--order-c);
+}
+
+.order-dash-todo .order-dash-chevron {
+   margin-inline-start: auto;
+   transition: transform .15s;
+}
+
+.order-dash-todo[aria-expanded="true"] .order-dash-chevron {
+   transform: rotate(90deg);
+}
+
+.order-dash-label {
+   font-size: .72rem;
+   text-transform: uppercase;
+   letter-spacing: .03em;
+   font-weight: 600;
+   color: var(--tblr-secondary);
+}
+
+/* Choice cards of the wizards (templates/wizard_*.html.twig) */
+.order-wizard-choices {
+   display: grid;
+   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+   gap: .5rem;
+   width: 100%;
+}
+
+.order-wizard-choices .form-selectgroup-item {
+   display: flex;
+}
+
+.order-wizard-choices .form-selectgroup-label {
+   width: 100%;
+}

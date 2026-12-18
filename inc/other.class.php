@@ -41,6 +41,12 @@ class PluginOrderOther extends CommonDBTM
     }
 
 
+    public static function getIcon()
+    {
+        return 'ti ti-box';
+    }
+
+
     public static function install(Migration $migration)
     {
         /** @var DBmysql $DB */
