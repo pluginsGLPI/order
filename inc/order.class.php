@@ -762,8 +762,11 @@ class PluginOrderOrder extends CommonDBTM
             unset($input['id']);
             unset($input['withtemplate']);
         } else {
-            if (!isset($input["num_order"])
-            || $input["num_order"] == '') {
+            // A template may leave it empty: the orders created from it ask for it
+            if (
+                empty($input['is_template'])
+                && (!isset($input["num_order"]) || $input["num_order"] == '')
+            ) {
                 Session::addMessageAfterRedirect(__s("An order number is mandatory !", "order"), false, ERROR);
                 return [];
             }

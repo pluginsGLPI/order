@@ -83,7 +83,11 @@
         </div>
         <div class="row">
             {% if multi_entities %}
-                {{ wizard.select('entities_id', entities, values.entities_id, 'Entity'|itemtype_name(1), col2|merge({required: true}), false) }}
+                {{ fields.dropdownField('Entity', 'entities_id', values.entities_id, 'Entity'|itemtype_name(1), col2|merge({
+                    required: true,
+                    display_emptychoice: false,
+                    entity: session('glpiactiveentities'),
+                })) }}
                 {{ fields.dropdownYesNo('is_recursive', values.is_recursive, __('Child entities'), col2) }}
             {% else %}
                 <input type="hidden" name="entities_id" value="{{ values.entities_id }}">
@@ -97,7 +101,7 @@
         <h3 class="mb-1">{{ __('Supplier') }}</h3>
         <p class="text-secondary">{{ __('Only the references with a price at this supplier may be ordered on the lines step.', 'order') }}</p>
         <div class="row">
-            {{ wizard.select('suppliers_id', suppliers_list, values.suppliers_id, __('Supplier'), col2|merge({required: true})) }}
+            {{ fields.dropdownField('Supplier', 'suppliers_id', values.suppliers_id, __('Supplier'), col2|merge({required: true})) }}
             {% set contact_select %}
                 <select class="form-select" name="contacts_id" id="order_wizard_contacts" data-wizard-contacts data-value="{{ values.contacts_id }}">
                     <option value="0">{{ constant('Dropdown::EMPTY_VALUE') }}</option>
@@ -127,6 +131,10 @@
     <section class="card-body border-top" data-wizard-step data-wizard-required="num_order{{ account_displayed and account_mandatory ? ',plugin_order_accountsections_id' : '' }}" hidden>
         <h3 class="mb-1">{{ __('Information', 'order') }}</h3>
         <p class="text-secondary">{{ __('Values of the order. Those of the template are already filled in.', 'order') }}</p>
+        <div class="alert alert-warning d-none" role="alert" data-wizard-duplicate>
+            <i class="ti ti-alert-triangle me-1" aria-hidden="true"></i><span data-wizard-duplicate-message>{{ __('An order with the same number already exists', 'order') }}</span>
+            <a href="#" class="ms-1 d-none" target="_blank" data-wizard-duplicate-link>{{ __('Open the existing order', 'order') }}</a>
+        </div>
 
         {{ fields.smallTitle(__('Identification', 'order'), 'ti ti-id') }}
         <div class="row">
@@ -139,7 +147,7 @@
 
         {{ fields.smallTitle(__('Cost'), 'ti ti-currency-euro') }}
         <div class="row">
-            {{ wizard.select('budgets_id', budgets_list, values.budgets_id, __('Budget'), col3) }}
+            {{ fields.dropdownField('Budget', 'budgets_id', values.budgets_id, __('Budget'), col3|merge({condition: budget_condition})) }}
             {{ fields.dropdownField('PluginOrderOrderPayment', 'plugin_order_orderpayments_id', values.plugin_order_orderpayments_id, __('Payment conditions', 'order'), col3) }}
             {% if account_displayed %}
                 {{ fields.dropdownField('PluginOrderAccountsection', 'plugin_order_accountsections_id', values.plugin_order_accountsections_id, __('Account section', 'order'), col3|merge({required: account_mandatory})) }}

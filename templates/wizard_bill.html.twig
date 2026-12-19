@@ -50,7 +50,7 @@
     <h3 class="mb-1">{{ __('Supplier and order', 'order') }}</h3>
     <p class="text-secondary">{{ __('Choose the billed order: only the orders of the supplier with delivered items not billed yet are offered.', 'order') }}</p>
     <div class="row">
-        {{ wizard.select('suppliers_id', suppliers_list, values.suppliers_id, __('Supplier'), col2|merge({required: true})) }}
+        {{ fields.dropdownField('Supplier', 'suppliers_id', values.suppliers_id, __('Supplier'), col2|merge({required: true})) }}
     </div>
     <div class="form-selectgroup form-selectgroup-boxes order-wizard-choices" data-wizard-orders>
         <label class="form-selectgroup-item m-0" data-wizard-no-order>
@@ -85,7 +85,12 @@
         {{ fields.dropdownArrayField('plugin_order_billstates_id', values.plugin_order_billstates_id, states, __('Status'), col3) }}
         {% if multi_entities %}
             <div class="col-12 col-md-4" data-wizard-bill-entity>
-                {{ wizard.select('entities_id', entities, values.entities_id, 'Entity'|itemtype_name(1), {is_horizontal: false, field_class: 'col-12'}, false) }}
+                {{ fields.dropdownField('Entity', 'entities_id', values.entities_id, 'Entity'|itemtype_name(1), {
+                    is_horizontal: false,
+                    field_class: 'col-12',
+                    display_emptychoice: false,
+                    entity: session('glpiactiveentities'),
+                }) }}
             </div>
         {% else %}
             <input type="hidden" name="entities_id" value="{{ values.entities_id }}">

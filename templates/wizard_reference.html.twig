@@ -96,8 +96,8 @@
     <h3 class="mb-1">{{ __('Identification', 'order') }}</h3>
     <p class="text-secondary" data-wizard-type-label></p>
     <div class="alert alert-warning d-none" role="alert" data-wizard-duplicate>
-        <i class="ti ti-alert-triangle me-1" aria-hidden="true"></i>{{ __('A reference with the same name still exists', 'order') }}
-        <a href="#" class="ms-1 d-none" data-wizard-duplicate-link>{{ __('Open the existing reference', 'order') }}</a>
+        <i class="ti ti-alert-triangle me-1" aria-hidden="true"></i><span data-wizard-duplicate-message>{{ __('A reference with the same name still exists', 'order') }}</span>
+        <a href="#" class="ms-1 d-none" target="_blank" data-wizard-duplicate-link>{{ __('Open the existing reference', 'order') }}</a>
     </div>
     <div class="row">
         {{ fields.textField('name', values.name, __('Name'), col2|merge({required: true})) }}

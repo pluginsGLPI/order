@@ -107,23 +107,3 @@
         </div>
     </div>
 {% endmacro %}
-
-{#
- # Native list of options {id, name}: the wizard follows its changes, which select2 only gives as
- # jQuery events
- #}
-{% macro select(name, options, value, label, field_options = {}, empty = true) %}
-    {% import 'components/form/fields_macros.html.twig' as fields %}
-    {% set id = 'order_wizard_' ~ name|trim('_') %}
-    {% set select %}
-        <select class="form-select" name="{{ name }}" id="{{ id }}">
-            {% if empty %}
-                <option value="0">{{ constant('Dropdown::EMPTY_VALUE') }}</option>
-            {% endif %}
-            {% for option in options %}
-                <option value="{{ option.id }}" {{ option.id == value ? 'selected' : '' }}>{{ option.name }}</option>
-            {% endfor %}
-        </select>
-    {% endset %}
-    {{ fields.field(name, select, label, field_options|merge({id: id})) }}
-{% endmacro %}

@@ -70,7 +70,12 @@
     {% if canedit %}
         {{ fields.textField('name', values.name, __('Order name', 'order')) }}
         {{ fields.dateField('order_date', values.order_date, __('Date of order', 'order'), {maybeempty: true, clearable: true}) }}
-        {{ fields.textField('num_order', values.num_order, __('Order number', 'order'), {required: true}) }}
+        {# Not mandatory in a template; the wand of GLPI tells an autofill pattern may be used #}
+        {% set is_template_form = (params.withtemplate ?? 0) == 1 %}
+        {{ fields.textField('num_order', values.num_order, __('Order number', 'order'), {
+            required: not is_template_form,
+            tpl_mark: item.getAutofillMark('num_order', {withtemplate: params.withtemplate ?? 0}, values.num_order),
+        }) }}
         {{ fields.dropdownField('PluginOrderOrdertype', 'plugin_order_ordertypes_id', values.ordertypes_id, __('Type')) }}
         {{ fields.dropdownField('PluginOrderOrderState', 'plugin_order_orderstates_id', values.orderstates_id, __('Order status', 'order'), {
             display_emptychoice: false,

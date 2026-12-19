@@ -167,12 +167,9 @@ class PluginOrderDashboard
             'can_create'   => PluginOrderOrder::canCreate(),
             'url_wizard'   => PluginOrderWizard::getWizardURL('order'),
             'url_list'     => self::getListURL(PluginOrderOrder::class),
-            // Management of the templates by the core, as the "Templates" link of the menu
+            // Templates listed by the core, in the menu of the plugin, as the "Templates" link of the menu
             'url_template' => PluginOrderOrder::canCreate()
-                ? $CFG_GLPI['root_doc'] . '/front/setup.templates.php?' . Toolbox::append_params([
-                    'itemtype' => PluginOrderOrder::class,
-                    'add'      => 0,
-                ])
+                ? $CFG_GLPI['root_doc'] . '/plugins/order/front/order.templates.php?add=0'
                 : null,
             'to_receive'   => self::getOrdersToReceive(),
             'to_link'      => self::getOrdersToLink(),

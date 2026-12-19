@@ -29,7 +29,7 @@
 /*
  * Wizards of the plugin (templates/wizard_*.html.twig): steps of the form, data loaded from
  * ajax/wizard.php, lines built in the browser and summary. The server checks everything again
- * on the creation. The fields watched here are native selects: no jQuery event of select2.
+ * on the creation. The dropdowns of GLPI are followed through the change handler of the form.
  */
 const initWizard = (form) => {
     const type    = form.dataset.orderWizard;
@@ -174,7 +174,7 @@ const initWizard = (form) => {
         });
     };
 
-    const hooks = {validate: () => '', show: () => {}, summary: () => {}};
+    const hooks = {validate: () => '', show: () => {}, summary: () => {}, pending: async () => {}};
 
     /* --------------------------------------------------------------- steps */
 
@@ -244,7 +244,9 @@ const initWizard = (form) => {
     };
 
     prevButton.addEventListener('click', () => show(current - 1));
-    nextButton.addEventListener('click', () => {
+    nextButton.addEventListener('click', async () => {
+        // A check still running (the name leaving its field on this click) is waited for
+        await hooks.pending();
         if (validate(current)) {
             show(current + 1);
         }
@@ -282,6 +284,46 @@ const initWizard = (form) => {
             }
         }
     });
+
+    /**
+     * Value of a field which must not be used yet in the entity (name of a reference, number of an
+     * order): checked on the server, shown by the [data-wizard-duplicate] alert of its step, which
+     * blocks the step. Enter goes to the next step without any change event: the check still to
+     * run or running is waited for before (hooks.pending).
+     */
+    const uniqueField = (action, name) => {
+        const warning = element(name).closest('[data-wizard-step]').querySelector('[data-wizard-duplicate]');
+        const link    = warning.querySelector('[data-wizard-duplicate-link]');
+        const key     = () => `${valueOf(name).trim()}\n${valueOf('entities_id')}`;
+        let checked   = null;
+        let running   = Promise.resolve();
+        let duplicate = false;
+
+        const check = () => {
+            const value = valueOf(name).trim();
+            const asked = key();
+            checked = asked;
+            running = (async () => {
+                const data = value !== '' ? await post(action, {[name]: value, entities_id: valueOf('entities_id')}) : null;
+                if (checked !== asked) {
+                    return; // an answer to an older value
+                }
+                duplicate = data?.exists ?? false;
+                warning.classList.toggle('d-none', !duplicate);
+                link.classList.toggle('d-none', !data?.url);
+                link.href = data?.url ?? '#';
+            })();
+            return running;
+        };
+
+        onChange(name, check);
+        onChange('entities_id', check);
+        hooks.pending = () => (checked === key() ? running : check());
+        check();
+
+        const message = warning.querySelector('[data-wizard-duplicate-message]');
+        return (index) => (duplicate && steps[index].contains(warning) ? message.textContent.trim() : '');
+    };
 
     /* --------------------------------------------------------------- order */
 
@@ -510,6 +552,8 @@ const initWizard = (form) => {
             }
         };
 
+        hooks.validate = uniqueField('order_number', 'num_order');
+
         hooks.summary = () => {
             const items = lines.reduce((sum, line) => sum + line.quantity, 0);
             form.querySelector('[data-wizard-lines-summary]').textContent = text('lines_summary', lines.length, items);
@@ -532,12 +576,10 @@ const initWizard = (form) => {
     const referenceWizard = () => {
         const specsStep  = form.querySelector('[data-wizard-specs]');
         const preset     = JSON.parse(specsStep.dataset.wizardSpecs);
-        const duplicate  = form.querySelector('[data-wizard-duplicate]');
         const suppliersStep = form.querySelector('[data-wizard-suppliers]');
         const body       = suppliersStep.querySelector('[data-wizard-suppliers-body]');
         const emptyRow   = suppliersStep.querySelector('[data-wizard-suppliers-empty]');
         let suppliers    = JSON.parse(suppliersStep.dataset.wizardSuppliers);
-        let isDuplicate  = false;
 
         const loadSpecifications = async () => {
             const itemtype = valueOf('itemtype');
@@ -587,16 +629,6 @@ const initWizard = (form) => {
             }));
         };
 
-        const checkName = async () => {
-            const name = valueOf('name').trim();
-            const data = name !== '' ? await post('reference_name', {name, entities_id: valueOf('entities_id')}) : null;
-            isDuplicate = data?.exists ?? false;
-            duplicate.classList.toggle('d-none', !isDuplicate);
-            const link = duplicate.querySelector('[data-wizard-duplicate-link]');
-            link.classList.toggle('d-none', !data?.url);
-            link.href = data?.url ?? '#';
-        };
-
         const renderSuppliers = () => {
             body.querySelectorAll('tr[data-wizard-supplier-row]').forEach((row) => row.remove());
             emptyRow.classList.toggle('d-none', suppliers.length > 0);
@@ -641,13 +673,9 @@ const initWizard = (form) => {
             loadSpecifications();
             loadExisting();
         });
-        onChange('entities_id', () => {
-            loadSpecifications();
-            checkName();
-        });
-        onChange('name', checkName);
+        onChange('entities_id', loadSpecifications);
 
-        hooks.validate = (index) => (steps[index] === specsStep && isDuplicate ? duplicate.textContent.trim() : '');
+        hooks.validate = uniqueField('reference_name', 'name');
 
         hooks.summary = () => {
             form.querySelector('[data-wizard-suppliers-summary]').textContent = text('suppliers_summary', suppliers.length);
@@ -667,7 +695,6 @@ const initWizard = (form) => {
         renderSuppliers();
         loadSpecifications();
         loadExisting();
-        checkName();
     };
 
     /* ---------------------------------------------------------------- bill */

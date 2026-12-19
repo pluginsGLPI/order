@@ -40,7 +40,7 @@ Session::checkCentralAccess();
 
 $action = (string) ($_POST['action'] ?? '');
 $type   = match ($action) {
-    'supplier', 'budget'                => 'order',
+    'supplier', 'budget', 'order_number' => 'order',
     'reference_specs', 'reference_name', 'reference_list' => 'reference',
     'bill_orders', 'bill_lines'         => 'bill',
     default                             => throw new BadRequestHttpException(),
@@ -58,6 +58,7 @@ if (!Session::haveAccessToEntity($entities_id)) {
 $data = match ($action) {
     'supplier'        => PluginOrderWizard::getSupplierData((int) ($_POST['suppliers_id'] ?? 0), $entities_id),
     'budget'          => PluginOrderWizard::getBudgetData((int) ($_POST['budgets_id'] ?? 0)),
+    'order_number'    => PluginOrderWizard::getOrderNumberDuplicate(trim((string) ($_POST['num_order'] ?? '')), $entities_id),
     'reference_specs' => PluginOrderWizard::getReferenceSpecifications((string) ($_POST['itemtype'] ?? ''), $entities_id),
     'reference_name'  => PluginOrderWizard::getReferenceDuplicate(trim((string) ($_POST['name'] ?? '')), $entities_id),
     'reference_list'  => PluginOrderWizard::getReferenceList((string) ($_POST['itemtype'] ?? '')),

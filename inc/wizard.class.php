@@ -124,36 +124,7 @@ class PluginOrderWizard
             'number_step'    => PLUGIN_ORDER_NUMBER_STEP,
             'multi_entities' => Session::isMultiEntitiesMode(),
             'active_entity'  => (int) $_SESSION['glpiactive_entity'],
-            // Native lists: the browser follows their changes (no jQuery event of select2)
-            'entities'       => $this->getEntityOptions(),
-            'suppliers_list' => self::getOptions(Supplier::class),
         ];
-    }
-
-
-    /**
-     * Active entities of the user, by complete name
-     *
-     * @return list<array{id: int, name: string}>
-     */
-    private function getEntityOptions(): array
-    {
-        /** @var DBmysql $DB */
-        global $DB;
-
-        $entities = [];
-        foreach (
-            $DB->request([
-                'SELECT' => ['id', 'completename'],
-                'FROM'   => Entity::getTable(),
-                'WHERE'  => ['id' => array_values($_SESSION['glpiactiveentities'])],
-                'ORDER'  => 'completename',
-            ]) as $row
-        ) {
-            $entities[] = ['id' => (int) $row['id'], 'name' => (string) $row['completename']];
-        }
-
-        return $entities;
     }
 
 
@@ -347,7 +318,7 @@ class PluginOrderWizard
             'account_mandatory'   => (bool) $config->isAccountSectionMandatory(),
             'use_free'            => (bool) $config->useFreeReference(),
             'use_validation'      => (bool) $config->useValidation(),
-            'budgets_list'        => self::getOptions(Budget::class, $budget_condition),
+            'budget_condition'    => $budget_condition,
         ];
     }
 
@@ -567,8 +538,11 @@ class PluginOrderWizard
             $input['budgets_id'] = 0;
         }
 
-        if (trim((string) ($input['num_order'] ?? '')) === '') {
+        $num_order = trim((string) ($input['num_order'] ?? ''));
+        if ($num_order === '') {
             $this->addError(2, __('An order number is mandatory !', 'order'));
+        } elseif (self::getOrderNumberDuplicate($num_order, $entities_id)['exists']) {
+            $this->addError(2, __('An order with the same number already exists', 'order'));
         }
 
         if (
@@ -906,15 +880,62 @@ class PluginOrderWizard
      */
     public static function getReferenceDuplicate(string $name, int $entities_id): array
     {
+        /** @var DBmysql $DB */
+        global $DB;
+
+        // Not getFromDBByCrit(), which finds nothing when several references match: the
+        // comparison of the database ignores the case ("HP PRO Mini" and "HP Pro Mini")
         $reference = new PluginOrderReference();
-        $found     = $name !== '' && $reference->getFromDBByCrit([
-            'name'        => $name,
-            'entities_id' => $entities_id,
-        ]);
+        $found     = false;
+        if ($name !== '') {
+            $row   = $DB->request([
+                'SELECT' => ['id'],
+                'FROM'   => PluginOrderReference::getTable(),
+                'WHERE'  => ['name' => $name, 'entities_id' => $entities_id],
+                'ORDER'  => ['id'],
+                'LIMIT'  => 1,
+            ])->current();
+            $found = $row !== null && $reference->getFromDB((int) $row['id']);
+        }
 
         return [
             'exists' => $found,
             'url'    => $found && $reference->can($reference->getID(), READ) ? $reference->getLinkURL() : null,
+        ];
+    }
+
+
+    /**
+     * Order of the same number in the entity (templates left out, the trash included), which
+     * forbids the creation
+     *
+     * @return array{exists: bool, url: string|null}
+     */
+    public static function getOrderNumberDuplicate(string $num_order, int $entities_id): array
+    {
+        /** @var DBmysql $DB */
+        global $DB;
+
+        $order = new PluginOrderOrder();
+        $found = false;
+        if ($num_order !== '') {
+            $row   = $DB->request([
+                'SELECT' => ['id'],
+                'FROM'   => PluginOrderOrder::getTable(),
+                'WHERE'  => [
+                    'num_order'   => $num_order,
+                    'entities_id' => $entities_id,
+                    'is_template' => 0,
+                ],
+                'ORDER'  => ['id'],
+                'LIMIT'  => 1,
+            ])->current();
+            $found = $row !== null && $order->getFromDB((int) $row['id']);
+        }
+
+        return [
+            'exists' => $found,
+            'url'    => $found && $order->can($order->getID(), READ) ? $order->getLinkURL() : null,
         ];
     }
 
