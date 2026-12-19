@@ -73,7 +73,8 @@ if (preg_match('/[\\\\\/]/', $sign) !== 0 || preg_match($extensionPattern, $sign
 
 $filename = PLUGIN_ORDER_SIGNATURE_DIR . $sign;
 
-if (empty($sign) || !@is_file($filename)) {
+// A user only reads their own signatures
+if (empty($sign) || !PluginOrderPreference::isOwnSignature($sign) || !@is_file($filename)) {
     throw new NotFoundHttpException();
 }
 

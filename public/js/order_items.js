@@ -30,11 +30,6 @@
 (function () {
     $('.filter-select-multiple:not(.select2-hidden-accessible)').select2();
 
-    $('[data-order-rateit]:not([data-order-ready])').each(function () {
-        $(this).attr('data-order-ready', '');
-        $(this).rateit(JSON.parse($(this).attr('data-order-rateit')));
-    });
-
     $('[data-order-old-name]:not([data-order-ready])').each(function () {
         $(this).attr('data-order-ready', '');
         $('body').append($('<input>', {

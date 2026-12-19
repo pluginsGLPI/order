@@ -1,0 +1,372 @@
+{#
+ # -------------------------------------------------------------------------
+ # Order plugin for GLPI
+ # -------------------------------------------------------------------------
+ #
+ # LICENSE
+ #
+ # This file is part of Order.
+ #
+ # Order is free software; you can redistribute it and/or modify
+ # it under the terms of the GNU General Public License as published by
+ # the Free Software Foundation; either version 3 of the License, or
+ # (at your option) any later version.
+ #
+ # Order is distributed in the hope that it will be useful,
+ # but WITHOUT ANY WARRANTY; without even the implied warranty of
+ # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ # GNU General Public License for more details.
+ #
+ # You should have received a copy of the GNU General Public License
+ # along with Order. If not, see <http://www.gnu.org/licenses/>.
+ # -------------------------------------------------------------------------
+ # @copyright Copyright (C) 2009-2023 by Order plugin team.
+ # @license   GPLv3 https://www.gnu.org/licenses/gpl-3.0.html
+ # @link      https://github.com/pluginsGLPI/order
+ # -------------------------------------------------------------------------
+ #}
+
+
+{#
+ # Home page of the plugin (front/menu.php, PluginOrderDashboard::getContext()): a block for the
+ # orders, the product references and the bills the user may view. Each state is a badge linked
+ # to the filtered list, each list of things to be done a tile unfolding its first rows.
+ #
+ # Expected context:
+ #  - orders, references, bills: block of the object, null when the user may not view it
+ #  - limit: rows shown in an unfolded list
+ #}
+
+{% macro badge(state) %}
+    <a href="{{ state.url }}" class="order-dash-badge order-c-{{ state.color }}{{ state.count == 0 ? ' order-dash-zero' : '' }}">
+        <span class="order-dash-dot"></span>{{ state.label }}<span class="order-dash-count">{{ state.count }}</span>
+    </a>
+{% endmacro %}
+
+{% macro todo(id, color, icon, count, title, detail, open = false) %}
+    <div class="col-12 col-md-6 col-xl-4">
+        <button type="button" class="order-dash-todo order-c-{{ color }}" data-bs-toggle="collapse" data-bs-target="#{{ id }}"
+                aria-controls="{{ id }}" aria-expanded="{{ open ? 'true' : 'false' }}">
+            <span class="order-dash-big">{{ count }}</span>
+            <span>
+                <span class="fw-bold"><i class="{{ icon }} me-1" aria-hidden="true"></i>{{ title }}</span><br>
+                <span class="text-secondary small">{{ detail }}</span>
+            </span>
+            <i class="ti ti-chevron-right order-dash-chevron text-secondary" aria-hidden="true"></i>
+        </button>
+    </div>
+{% endmacro %}
+
+{% macro more(count, limit, url) %}
+    {% if count > limit %}
+        <div class="card-footer py-2 small">
+            <a href="{{ url }}">{{ __('%1$d other(s): see the list', 'order')|format(count - limit) }}</a>
+        </div>
+    {% endif %}
+{% endmacro %}
+
+<div class="container-lg my-3">
+    <h2 class="mb-3">
+        <i class="ti ti-shopping-cart me-2" aria-hidden="true"></i>{{ __('Orders management', 'order') }}
+    </h2>
+
+    {% if orders is not null %}
+        {% set late_class = 'badge bg-red-lt' %}
+        <div class="card mb-3">
+            <div class="card-status-top bg-blue"></div>
+            <div class="card-header gap-3 flex-wrap">
+                <span class="avatar avatar-md bg-blue-lt text-blue"><i class="ti ti-shopping-cart fs-2" aria-hidden="true"></i></span>
+                <div>
+                    <h3 class="card-title">{{ __('Orders', 'order') }}</h3>
+                    <div class="text-secondary small">{{ _n('%d order in the active entities', '%d orders in the active entities', orders.total, 'order')|format(orders.total) }}</div>
+                </div>
+                <div class="ms-auto d-flex gap-2 flex-wrap">
+                    {% if orders.can_create %}
+                        <a class="btn btn-primary" href="{{ orders.url_wizard }}"><i class="ti ti-wand me-1" aria-hidden="true"></i>{{ __('New order', 'order') }}</a>
+                    {% endif %}
+                    <a class="btn btn-outline-secondary" href="{{ orders.url_list }}"><i class="ti ti-list me-1" aria-hidden="true"></i>{{ __('List of orders', 'order') }}</a>
+                    {% if orders.url_template %}
+                        <a class="btn btn-ghost-secondary" href="{{ orders.url_template }}"><i class="ti ti-template me-1" aria-hidden="true"></i>{{ __('Manage templates...') }}</a>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="order-dash-label mb-2">{{ __('Order status', 'order') }}</div>
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    {% for state in orders.states %}
+                        {{ _self.badge(state) }}
+                    {% endfor %}
+                </div>
+
+                <div class="order-dash-label mb-2">{{ __('To do', 'order') }}</div>
+                <div id="order-dash-orders">
+                    <div class="row g-2 mb-2">
+                        {{ _self.todo('order-dash-receive', 'purple', 'ti ti-truck-delivery', orders.to_receive.count,
+                            __('To be delivered', 'order'),
+                            _n('%d item waiting for delivery', '%d items waiting for delivery', orders.to_receive.items, 'order')|format(orders.to_receive.items)) }}
+                        {{ _self.todo('order-dash-link', 'azure', 'ti ti-plug-connected', orders.to_link.count,
+                            __('To be created or linked', 'order'),
+                            _n('%d delivered item with no asset', '%d delivered items with no asset', orders.to_link.items, 'order')|format(orders.to_link.items)) }}
+                        {{ _self.todo('order-dash-late', 'red', 'ti ti-clock-exclamation', orders.late.count,
+                            __('Late orders', 'order'),
+                            __('Estimated due date overtaken', 'order')) }}
+                    </div>
+
+                    <div class="collapse" id="order-dash-receive" data-bs-parent="#order-dash-orders">
+                        <div class="card card-sm">
+                            {% if orders.to_receive.rows is empty %}
+                                <div class="card-body text-secondary">{{ __('No order to be delivered', 'order') }}</div>
+                            {% else %}
+                                <div class="table-responsive">
+                                    <table class="table table-vcenter card-table table-sm">
+                                        <thead><tr>
+                                            <th>{{ __('Order number', 'order') }}</th><th>{{ __('Name') }}</th><th>{{ __('Supplier') }}</th>
+                                            <th>{{ 'Entity'|itemtype_name(1) }}</th><th>{{ __('Status') }}</th>
+                                            <th class="text-end">{{ __('To be delivered', 'order') }}</th><th>{{ __('Estimated due date', 'order') }}</th><th></th>
+                                        </tr></thead>
+                                        <tbody>
+                                            {% for row in orders.to_receive.rows %}
+                                                <tr>
+                                                    <td>{{ row.num_order }}</td><td>{{ row.name }}</td><td>{{ row.supplier }}</td><td>{{ row.entity }}</td>
+                                                    <td><span class="badge bg-{{ row.color }}-lt">{{ row.state }}</span></td>
+                                                    <td class="text-end"><b>{{ row.remaining }}</b> / {{ row.total }}</td>
+                                                    <td>{% if row.is_late %}<span class="{{ late_class }}">{{ row.duedate }}</span>{% else %}{{ row.duedate ?: '—' }}{% endif %}</td>
+                                                    <td class="text-end"><a href="{{ row.url }}">{{ __('Take item delivery', 'order') }}<i class="ti ti-external-link ms-1" aria-hidden="true"></i></a></td>
+                                                </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                                {{ _self.more(orders.to_receive.count, limit, orders.receive_url) }}
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="collapse" id="order-dash-link" data-bs-parent="#order-dash-orders">
+                        <div class="card card-sm">
+                            {% if orders.to_link.rows is empty %}
+                                <div class="card-body text-secondary">{{ __('No delivered item to be created or linked', 'order') }}</div>
+                            {% else %}
+                                <div class="table-responsive">
+                                    <table class="table table-vcenter card-table table-sm">
+                                        <thead><tr>
+                                            <th>{{ __('Order number', 'order') }}</th><th>{{ __('Name') }}</th><th>{{ __('Supplier') }}</th>
+                                            <th>{{ 'Entity'|itemtype_name(1) }}</th><th>{{ __('Type') }}</th>
+                                            <th class="text-end">{{ __('To be created or linked', 'order') }}</th><th></th>
+                                        </tr></thead>
+                                        <tbody>
+                                            {% for row in orders.to_link.rows %}
+                                                <tr>
+                                                    <td>{{ row.num_order }}</td><td>{{ row.name }}</td><td>{{ row.supplier }}</td><td>{{ row.entity }}</td>
+                                                    <td>{{ row.types }}</td><td class="text-end"><b>{{ row.items }}</b></td>
+                                                    <td class="text-end"><a href="{{ row.url }}">{{ __('Generate or link', 'order') }}<i class="ti ti-external-link ms-1" aria-hidden="true"></i></a></td>
+                                                </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                                {{ _self.more(orders.to_link.count, limit, orders.url_list) }}
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="collapse" id="order-dash-late" data-bs-parent="#order-dash-orders">
+                        <div class="card card-sm">
+                            {% if orders.late.rows is empty %}
+                                <div class="card-body text-secondary">{{ __('No late order', 'order') }}</div>
+                            {% else %}
+                                <div class="table-responsive">
+                                    <table class="table table-vcenter card-table table-sm">
+                                        <thead><tr>
+                                            <th>{{ __('Order number', 'order') }}</th><th>{{ __('Name') }}</th><th>{{ __('Supplier') }}</th>
+                                            <th>{{ __('Estimated due date', 'order') }}</th><th class="text-end">{{ __('Delay', 'order') }}</th><th></th>
+                                        </tr></thead>
+                                        <tbody>
+                                            {% for row in orders.late.rows %}
+                                                <tr>
+                                                    <td>{{ row.num_order }}</td><td>{{ row.name }}</td><td>{{ row.supplier }}</td><td>{{ row.duedate ?: '—' }}</td>
+                                                    <td class="text-end"><span class="{{ late_class }}">{{ _n('%d day', '%d days', row.days)|format(row.days) }}</span></td>
+                                                    <td class="text-end"><a href="{{ row.url }}">{{ __('Open', 'order') }}<i class="ti ti-external-link ms-1" aria-hidden="true"></i></a></td>
+                                                </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                                {{ _self.more(orders.late.count, limit, orders.is_late_url) }}
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+
+    {% if references is not null %}
+        <div class="card mb-3">
+            <div class="card-status-top bg-green"></div>
+            <div class="card-header gap-3 flex-wrap">
+                <span class="avatar avatar-md bg-green-lt text-green"><i class="ti ti-book fs-2" aria-hidden="true"></i></span>
+                <div>
+                    <h3 class="card-title">{{ __('Products references', 'order') }}</h3>
+                    <div class="text-secondary small">{{ _n('%1$d reference, %2$d active', '%1$d references, %2$d active', references.total, 'order')|format(references.total, references.active) }}</div>
+                </div>
+                <div class="ms-auto d-flex gap-2 flex-wrap">
+                    {% if references.can_create %}
+                        <a class="btn btn-primary" href="{{ references.url_wizard }}"><i class="ti ti-wand me-1" aria-hidden="true"></i>{{ __('New product reference', 'order') }}</a>
+                    {% endif %}
+                    <a class="btn btn-outline-secondary" href="{{ references.url_list }}"><i class="ti ti-list me-1" aria-hidden="true"></i>{{ __('List of references', 'order') }}</a>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="order-dash-label mb-2">{{ __('By item type (active references)', 'order') }}</div>
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    {% for type in references.types %}
+                        {{ _self.badge(type|merge({color: 'green'})) }}
+                    {% else %}
+                        <span class="text-secondary">{{ __('No active reference', 'order') }}</span>
+                    {% endfor %}
+                </div>
+
+                <div class="order-dash-label mb-2">{{ __('Catalog status', 'order') }}</div>
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    {% for state in references.states %}
+                        {{ _self.badge(state) }}
+                    {% endfor %}
+                </div>
+
+                <div class="order-dash-label mb-2">{{ __('To do', 'order') }}</div>
+                <div id="order-dash-references">
+                    <div class="row g-2 mb-2">
+                        {{ _self.todo('order-dash-nosupplier', 'yellow', 'ti ti-building-store', references.without_supplier.count,
+                            __('Without supplier nor price', 'order'),
+                            __('Active references which may not be ordered', 'order')) }}
+                    </div>
+                    <div class="collapse" id="order-dash-nosupplier" data-bs-parent="#order-dash-references">
+                        <div class="card card-sm">
+                            {% if references.without_supplier.rows is empty %}
+                                <div class="card-body text-secondary">{{ __('Every active reference has a supplier', 'order') }}</div>
+                            {% else %}
+                                <div class="table-responsive">
+                                    <table class="table table-vcenter card-table table-sm">
+                                        <thead><tr>
+                                            <th>{{ __('Name') }}</th><th>{{ __('Type') }}</th><th>{{ 'Manufacturer'|itemtype_name(1) }}</th>
+                                            <th>{{ 'Entity'|itemtype_name(1) }}</th><th></th>
+                                        </tr></thead>
+                                        <tbody>
+                                            {% for row in references.without_supplier.rows %}
+                                                <tr>
+                                                    <td>{{ row.name }}</td><td>{{ row.type }}</td><td>{{ row.manufacturer }}</td><td>{{ row.entity }}</td>
+                                                    <td class="text-end"><a href="{{ row.url }}">{{ __('Add a supplier', 'order') }}<i class="ti ti-external-link ms-1" aria-hidden="true"></i></a></td>
+                                                </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                                {{ _self.more(references.without_supplier.count, limit, references.url_list) }}
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+
+    {% if bills is not null %}
+        <div class="card mb-3">
+            <div class="card-status-top bg-orange"></div>
+            <div class="card-header gap-3 flex-wrap">
+                <span class="avatar avatar-md bg-orange-lt text-orange"><i class="ti ti-receipt fs-2" aria-hidden="true"></i></span>
+                <div>
+                    <h3 class="card-title">{{ __('Bills', 'order') }}</h3>
+                    <div class="text-secondary small">{{ _n('%d bill', '%d bills', bills.total, 'order')|format(bills.total) }}</div>
+                </div>
+                <div class="ms-auto d-flex gap-2 flex-wrap">
+                    {% if bills.can_create %}
+                        <a class="btn btn-primary" href="{{ bills.url_wizard }}"><i class="ti ti-wand me-1" aria-hidden="true"></i>{{ __('New bill', 'order') }}</a>
+                    {% endif %}
+                    <a class="btn btn-outline-secondary" href="{{ bills.url_list }}"><i class="ti ti-list me-1" aria-hidden="true"></i>{{ __('List of bills', 'order') }}</a>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="order-dash-label mb-2">{{ __('Bill status', 'order') }}</div>
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    {% for state in bills.states %}
+                        {{ _self.badge(state) }}
+                    {% endfor %}
+                </div>
+
+                <div class="order-dash-label mb-2">{{ __('To do', 'order') }}</div>
+                <div id="order-dash-bills">
+                    <div class="row g-2 mb-2">
+                        {{ _self.todo('order-dash-notbilled', 'orange', 'ti ti-cash', bills.not_billed.count,
+                            __('Delivered orders not billed', 'order'),
+                            _n('%d delivered item with no bill', '%d delivered items with no bill', bills.not_billed.items, 'order')|format(bills.not_billed.items)) }}
+                        {{ _self.todo('order-dash-unpaid', 'yellow', 'ti ti-receipt', bills.unpaid.count,
+                            __('Waiting for payment', 'order'),
+                            __('%s tax included', 'order')|format(bills.unpaid.total)) }}
+                    </div>
+
+                    <div class="collapse" id="order-dash-notbilled" data-bs-parent="#order-dash-bills">
+                        <div class="card card-sm">
+                            {% if bills.not_billed.rows is empty %}
+                                <div class="card-body text-secondary">{{ __('Every delivered item is billed', 'order') }}</div>
+                            {% else %}
+                                <div class="table-responsive">
+                                    <table class="table table-vcenter card-table table-sm">
+                                        <thead><tr>
+                                            <th>{{ __('Order number', 'order') }}</th><th>{{ __('Name') }}</th><th>{{ __('Supplier') }}</th>
+                                            <th class="text-end">{{ _n('Item', 'Items', 2) }}</th><th class="text-end">{{ __('Price ATI', 'order') }}</th><th></th>
+                                        </tr></thead>
+                                        <tbody>
+                                            {% for row in bills.not_billed.rows %}
+                                                <tr>
+                                                    <td>{{ row.num_order }}</td><td>{{ row.name }}</td><td>{{ row.supplier }}</td>
+                                                    <td class="text-end">{{ row.items }}</td><td class="text-end">{{ row.total }}</td>
+                                                    <td class="text-end">
+                                                        {% if bills.can_create %}
+                                                            <a href="{{ row.url_wizard }}">{{ __('Bill', 'order') }}<i class="ti ti-wand ms-1" aria-hidden="true"></i></a>
+                                                        {% else %}
+                                                            <a href="{{ row.url }}">{{ __('Open', 'order') }}<i class="ti ti-external-link ms-1" aria-hidden="true"></i></a>
+                                                        {% endif %}
+                                                    </td>
+                                                </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                                {{ _self.more(bills.not_billed.count, limit, orders.url_list ?? bills.url_list) }}
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="collapse" id="order-dash-unpaid" data-bs-parent="#order-dash-bills">
+                        <div class="card card-sm">
+                            {% if bills.unpaid.rows is empty %}
+                                <div class="card-body text-secondary">{{ __('No bill waiting for payment', 'order') }}</div>
+                            {% else %}
+                                <div class="table-responsive">
+                                    <table class="table table-vcenter card-table table-sm">
+                                        <thead><tr>
+                                            <th>{{ _x('phone', 'Number') }}</th><th>{{ __('Supplier') }}</th><th>{{ __('Order', 'order') }}</th>
+                                            <th>{{ __('Date') }}</th><th class="text-end">{{ __('Value') }}</th><th></th>
+                                        </tr></thead>
+                                        <tbody>
+                                            {% for row in bills.unpaid.rows %}
+                                                <tr>
+                                                    <td>{{ row.number }}</td><td>{{ row.supplier }}</td><td>{{ row.order }}</td><td>{{ row.billdate }}</td>
+                                                    <td class="text-end">{{ row.value }}</td>
+                                                    <td class="text-end"><a href="{{ row.url }}">{{ __('Open', 'order') }}<i class="ti ti-external-link ms-1" aria-hidden="true"></i></a></td>
+                                                </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                                {{ _self.more(bills.unpaid.count, limit, bills.states[0].url) }}
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+</div>

@@ -27,6 +27,7 @@
  * @link      https://github.com/pluginsGLPI/order
  * -------------------------------------------------------------------------
  */
+use Glpi\Application\View\TemplateRenderer;
 use Glpi\DBAL\QueryExpression;
 use Glpi\Features\Clonable;
 use Odtphp\Exceptions\OdfException;
@@ -139,6 +140,55 @@ class PluginOrderOrder extends CommonDBTM
     public static function canDeliver()
     {
         return Session::haveRight(self::$rightname, self::RIGHT_DELIVERY);
+    }
+
+
+    /**
+     * Templates offered by the order wizard: those of the active
+     * entities, with their links and whether they may be updated or deleted
+     *
+     * @return list<array{id: int, name: string, entity: string, url_add: string, url_edit: string, can_edit: bool, can_delete: bool}>
+     */
+    public static function getTemplateChoices(): array
+    {
+        /** @var DBmysql $DB */
+        global $DB;
+
+        $target   = self::getFormURL();
+        $order    = new self();
+        $entities = [];
+        $choices  = [];
+        foreach (
+            $DB->request([
+                'FROM'  => self::getTable(),
+                'WHERE' => ['is_template' => 1] + getEntitiesRestrictCriteria(
+                    self::getTable(),
+                    'entities_id',
+                    $_SESSION['glpiactiveentities'],
+                    $order->maybeRecursive(),
+                ),
+                'ORDER' => ['template_name'],
+            ]) as $data
+        ) {
+            $id   = (int) $data['id'];
+            $name = (string) $data['template_name'];
+            if ($_SESSION['glpiis_ids_visible'] || $name === '') {
+                $name = sprintf(__('%1$s (%2$s)'), $name, $id);
+            }
+
+            $entities[$data['entities_id']] ??= Dropdown::getDropdownName('glpi_entities', $data['entities_id']);
+            $choices[] = [
+                'id'         => $id,
+                'name'       => $name,
+                'entity'     => (string) $entities[$data['entities_id']],
+                'url_add'    => $target . '?id=' . $id . '&withtemplate=2',
+                'url_edit'   => $target . '?id=' . $id . '&withtemplate=1',
+                'can_edit'   => self::canCreate(),
+                'can_delete' => self::canPurge() && $order->can($id, PURGE),
+            ];
+        }
+
+        return $choices;
     }
 
 
@@ -712,8 +762,11 @@ class PluginOrderOrder extends CommonDBTM
             unset($input['id']);
             unset($input['withtemplate']);
         } else {
-            if (!isset($input["num_order"])
-            || $input["num_order"] == '') {
+            // A template may leave it empty: the orders created from it ask for it
+            if (
+                empty($input['is_template'])
+                && (!isset($input["num_order"]) || $input["num_order"] == '')
+            ) {
                 Session::addMessageAfterRedirect(__s("An order number is mandatory !", "order"), false, ERROR);
                 return [];
             }
@@ -846,731 +899,306 @@ class PluginOrderOrder extends CommonDBTM
 
     public function showForm($ID, $options = [])
     {
-        /** @var DBmysql $DB */
-        global $DB;
-
         $config = PluginOrderConfig::getConfig();
         if (!$config->isConfigured()) {
-            $link = "<a href='" . $config->getLinkURL() . "' class='alert-link'>" . __s('Go to configuration page', 'order') . "</a>";
+            TemplateRenderer::getInstance()->display('@order/order_not_configured.html.twig', [
+                'config_url' => $config->getLinkURL(),
+            ]);
 
-            echo "<div class='alert alert-warning' role='alert'>
-            <div class='d-flex'>
-                <div>
-                    <i class='ti ti-alert-triangle fa-2x'></i>
-                </div>
-                <div class='ms-2'>
-                    " . __s('You must set up at least the order life cycle before starting.', 'order') . " — {$link}
-                </div>
-            </div>
-         </div>";
             return true;
         }
 
         $this->initForm($ID, $options);
-        $this->showFormHeader($options);
 
-        $rand   = mt_rand();
-        $user   = new User();
+        TemplateRenderer::getInstance()->display('@order/order.html.twig', $this->getFormContext((int) $ID, $options));
 
-        if (isset($options['withtemplate']) && $options['withtemplate'] == 2) {
-            $template   = "newcomp";
-            $datestring = sprintf(__s('Created on %s'), Html::convDateTime($_SESSION["glpi_currenttime"]));
-        } elseif (isset($options['withtemplate']) && $options['withtemplate'] == 1) {
-            $template   = "newtemplate";
-            $datestring = sprintf(__s('Created on %s'), Html::convDateTime($_SESSION["glpi_currenttime"]));
-        } else {
-            $template   = false;
-            $datestring = sprintf(__s('Last update on %s'), Html::convDateTime($this->fields["date_mod"]));
+        return true;
+    }
+
+
+    /**
+     * Values of the order form (templates/order.html.twig): the inputs when the order may be
+     * changed, the values shown otherwise (escaped HTML), the costs of an existing order
+     *
+     * @param array<string, mixed> $options options of showForm() (withtemplate...)
+     *
+     * @return array<string, mixed>
+     */
+    public function getFormContext(int $ID, array $options): array
+    {
+        /**
+         * @var DBmysql $DB
+         * @var array $CFG_GLPI
+         */
+        global $DB, $CFG_GLPI;
+
+        $config       = PluginOrderConfig::getConfig();
+        $withtemplate = (int) ($options['withtemplate'] ?? 0);
+        $template     = match ($withtemplate) {
+            2       => 'newcomp',
+            1       => 'newtemplate',
+            default => false,
+        };
+        $is_new = $ID <= 0;
+
+        // An order created from a template goes to the active entity, as the core forms
+        if ($withtemplate === 2 && $this->isEntityAssign()) {
+            $this->fields['entities_id'] = $_SESSION['glpiactive_entity'];
         }
-
-        $canedit            = $this->canUpdateOrder() && $this->canUpdate() && !$this->isCanceled();
-        $cancancel          = self::canCancel() && $this->can($ID, UPDATE) && $this->isCanceled();
-        $options['canedit'] = $canedit;
-        $options['candel']  = $cancancel;
 
         if ($template) {
             $this->fields['order_date'] = null;
         }
 
-        // Displaying OVER BUDGET ALERT
-        if ($this->fields['budgets_id'] > 0) {
-            self::displayAlertOverBudget(self::isOverBudget($ID));
+        $canedit   = $this->canUpdateOrder() && $this->canUpdate() && !$this->isCanceled();
+        $cancancel = self::canCancel() && $this->can($ID, UPDATE) && $this->isCanceled();
+        $options['canedit'] = $canedit;
+        $options['candel']  = $cancancel;
+
+        $entities_id = (int) $this->fields['entities_id'];
+        $state       = $this->getID() ? $this->fields['plugin_order_orderstates_id'] : $config->getDraftState();
+        // Other states lock the order and must only be reached through the validation workflow
+        $editable_states = [$config->getDraftState()];
+        if ($config->useValidation()) {
+            $editable_states[] = $config->getWaitingForApprovalState();
         }
 
-        //Display without inside table
-        /* title */
-        echo "<tr class='tab_bg_1'><td>" . __s("Order name", "order") . "*: </td>";
-        echo "<td>";
-        if ($canedit) {
-            $objectName = autoName(
-                $this->fields["name"],
-                "name",
-                ($template === "newcomp"),
-                static::class,
-                $this->fields["entities_id"],
-            );
-            echo Html::input(
-                'name',
-                [
-                    'value' => $objectName,
+        $default_taxes = $config->getDefaultTaxes();
+        $values = [
+            'entities_id'          => $entities_id,
+            'name'                 => autoName((string) $this->fields['name'], 'name', $template === 'newcomp', static::class, $entities_id),
+            'num_order'            => autoName((string) $this->fields['num_order'], 'num_order', $template === 'newcomp', static::class, $entities_id),
+            'order_date'           => $this->fields['order_date'] ?? date('Y-m-d'),
+            'ordertypes_id'        => $this->fields['plugin_order_ordertypes_id'],
+            'orderstates_id'       => $state,
+            'budgets_id'           => $this->fields['budgets_id'],
+            'locations_id'         => $this->fields['locations_id'],
+            'orderpayments_id'     => $this->fields['plugin_order_orderpayments_id'],
+            'ecotax_price'         => $this->fields['ecotax_price'],
+            'port_price'           => $this->fields['port_price'],
+            'ordertaxes_ecotax_id' => $is_new ? $default_taxes : $this->fields['plugin_order_ordertaxes_ecotax_id'],
+            'ordertaxes_id'        => $is_new ? $default_taxes : $this->fields['plugin_order_ordertaxes_id'],
+            'suppliers_id'         => $this->fields['suppliers_id'],
+            'is_helpdesk_visible'  => $this->fields['is_helpdesk_visible'],
+            'duedate'              => $this->fields['duedate'] ?? '',
+            'global_discount'      => $this->fields['global_discount'],
+            'accountsections_id'   => $this->fields['plugin_order_accountsections_id'],
+            'comment'              => $this->fields['comment'],
+            // Actors: the defaults of the configuration for a new order
+            'users_id'             => $template === 'newcomp' ? Session::getLoginUserID() : $this->fields['users_id'],
+            'groups_id'            => $is_new && empty($this->fields['groups_id']) ? $config->getDefaultAuthorGroup() : $this->fields['groups_id'],
+            'users_id_delivery'    => $is_new && empty($this->fields['users_id_delivery']) ? $config->getDefaultRecipient() : $this->fields['users_id_delivery'],
+            'groups_id_delivery'   => $is_new && empty($this->fields['groups_id_delivery']) ? $config->getDefaultRecipientGroup() : $this->fields['groups_id_delivery'],
+        ];
+
+        // Budgets: the inactive ones may be left out
+        $budget_condition = [];
+        if ($config->canHideInactiveBudgets()) {
+            $budget_condition = [
+                'OR' => [
+                    ['end_date' => null],
+                    ['end_date' => ['>', date('Y-m-d')]],
                 ],
-            );
-        } else {
-            echo htmlescape($this->fields["name"]);
-        }
-
-        echo "</td>";
-        /* date of order */
-        echo "<td>" . __s("Date of order", "order") . ":</td><td>";
-        if ($canedit) {
-            $value = $this->fields["order_date"] == null ? date('Y-m-d') : $this->fields["order_date"];
-            Html::showDateField(
-                'order_date',
-                [
-                    'value'        => $value,
-                    'maybeempty'   => true,
-                    'canedit'      => true,
-                ],
-            );
-        } else {
-            echo Html::convDate($this->fields["order_date"]);
-        }
-
-        echo "</td></tr>";
-
-        /* num order */
-        echo "<tr class='tab_bg_1'><td>" . __s("Order number", "order");
-        if ($ID > 0) {
-            echo "*";
-        } else {
-            echo " <span class='red'>*</span>";
-        }
-
-        echo ": </td>";
-        echo "<td>";
-        if ($canedit) {
-            $objectOrder = autoName(
-                $this->fields["num_order"],
-                "num_order",
-                ($template === "newcomp"),
-                static::class,
-                $this->fields["entities_id"],
-            );
-            echo Html::input(
-                'num_order',
-                [
-                    'value' => $objectOrder,
-                ],
-            );
-        } else {
-            echo htmlescape($this->fields["num_order"]);
-        }
-
-        echo "</td>";
-        /* type order */
-        echo "<td>" . __s("Type") . ": </td><td>";
-        if ($canedit) {
-            PluginOrderOrdertype::Dropdown([
-                'name' => "plugin_order_ordertypes_id",
-                'value' => $this->fields["plugin_order_ordertypes_id"],
-            ]);
-        } else {
-            echo Dropdown::getDropdownName(
-                "glpi_plugin_order_ordertypes",
-                $this->fields["plugin_order_ordertypes_id"],
-            );
-        }
-
-        echo "</td></tr>";
-
-        /* state */
-        echo "<tr class='tab_bg_1'><td>" . __s("Order status", "order") . ": </td>";
-        echo "<td>";
-        $state = $this->getID() ? $this->fields["plugin_order_orderstates_id"] : $config->getDraftState();
-        if ($canedit) {
-            // Other states lock the order and must only be reached through the validation workflow
-            $editable_states = [$config->getDraftState()];
-            if ($config->useValidation()) {
-                $editable_states[] = $config->getWaitingForApprovalState();
-            }
-
-            PluginOrderOrderState::Dropdown([
-                'name'                => "plugin_order_orderstates_id",
-                'value'               => $state,
-                'display_emptychoice' => false,
-                'condition'           => ['id' => $editable_states],
-            ]);
-        } else {
-            echo Dropdown::getDropdownName("glpi_plugin_order_orderstates", $this->getState());
-        }
-
-        echo "</td>";
-
-        /* budget */
-        echo "<td>" . __s("Budget") . ": </td>";
-        echo "<td>";
-        if ($canedit) {
-            if ($config->canHideInactiveBudgets()) {
-                $restrict = [
-                    'OR' => [
-                        ['end_date' => null],
-                        ['end_date' => ['>', date("Y-m-d")]],
-                    ],
-                ];
-            } else {
-                $restrict = [];
-            }
-
-            Budget::Dropdown([
-                'name'      => "budgets_id",
-                'value'     => $this->fields["budgets_id"],
-                'entity'    => $this->fields["entities_id"],
-                'comments'  => true,
-                'condition' => $restrict,
-                'width'     => '150px',
-            ]);
-        } else {
-            $budget = new Budget();
-            if (
-                $this->fields["budgets_id"] > 0
-                && $budget->can($this->fields["budgets_id"], READ)
-            ) {
-                echo $budget->getLink();
-            } else {
-                echo Dropdown::getDropdownName("glpi_budgets", $this->fields["budgets_id"]);
-            }
-        }
-
-        echo "</td></tr>";
-
-        /* location */
-        echo "<tr class='tab_bg_1'><td>" . __s("Delivery location", "order") . ": </td>";
-        echo "<td>";
-        if ($canedit) {
-            Location::Dropdown([
-                'name'   => "locations_id",
-                'value'  => $this->fields["locations_id"],
-                'entity' => $this->fields["entities_id"],
-            ]);
-        } else {
-            echo Dropdown::getDropdownName("glpi_locations", $this->fields["locations_id"]);
-        }
-
-        echo "</td>";
-
-        /* payment */
-        echo "<td>" . __s("Payment conditions", "order") . ": </td><td>";
-        if ($canedit) {
-            PluginOrderOrderPayment::Dropdown([
-                'name'  => "plugin_order_orderpayments_id",
-                'value' => $this->fields["plugin_order_orderpayments_id"],
-            ]);
-        } else {
-            echo Dropdown::getDropdownName(
-                "glpi_plugin_order_orderpayments",
-                $this->fields["plugin_order_orderpayments_id"],
-            );
-        }
-
-        echo "</td>";
-        echo "</tr>";
-
-        /* ecotax price */
-        echo "<tr class='tab_bg_1'><td>" . __s("Eco-responsibility fees (tax free)", "order") . ": </td>";
-        echo "<td>";
-        if ($canedit) {
-            echo "<input type='number' class='form-control' min='0' step='" . PLUGIN_ORDER_NUMBER_STEP . "' name='ecotax_price' size='5'"
-            . ' value="' . Html::formatNumber($this->fields["ecotax_price"], true) . '">';
-        } else {
-            echo Html::formatNumber($this->fields["ecotax_price"]);
-        }
-
-        echo "</td>";
-
-        /* port price */
-        echo "<td>" . __s("Postage", "order") . ": </td>";
-        echo "<td>";
-        if ($canedit) {
-            echo "<input type='number' class='form-control' min='0' step='" . PLUGIN_ORDER_NUMBER_STEP . "' name='port_price' size='5'"
-            . ' value="' . Html::formatNumber($this->fields["port_price"], true) . '">';
-        } else {
-            echo Html::formatNumber($this->fields["port_price"]);
-        }
-
-        echo "</td>";
-        echo "</tr>";
-
-        /* TVA ecotax price */
-        echo "<tr class='tab_bg_1'><td>" . __s("VAT", "order") . " " . __s("Eco-responsibility fees", "order") . ": </td><td>";
-        $PluginOrderConfig = new PluginOrderConfig();
-        $default_taxes     = $PluginOrderConfig->getDefaultTaxes();
-
-        $taxes = (empty($ID) || ($ID < 0)) ? $default_taxes : $this->fields["plugin_order_ordertaxes_ecotax_id"];
-
-        if ($canedit) {
-            PluginOrderOrderTax::Dropdown([
-                'name'  => "plugin_order_ordertaxes_ecotax_id",
-                'value' => $taxes,
-            ]);
-        } else {
-            echo Dropdown::getDropdownName(
-                "glpi_plugin_order_ordertaxes",
-                $this->fields["plugin_order_ordertaxes_ecotax_id"],
-            );
-        }
-
-        echo "</td>";
-
-        /* tva port price */
-        echo "<td>" . __s("VAT", "order") . " " . __s("Postage", "order") . ": </td><td>";
-        $PluginOrderConfig = new PluginOrderConfig();
-        $default_taxes     = $PluginOrderConfig->getDefaultTaxes();
-
-        $taxes = (empty($ID) || ($ID < 0)) ? $default_taxes : $this->fields["plugin_order_ordertaxes_id"];
-
-        if ($canedit) {
-            PluginOrderOrderTax::Dropdown([
-                'name'                => "plugin_order_ordertaxes_id",
-                'value'               => $taxes,
-                'display_emptychoice' => true,
-                'emptylabel'          => __s("No VAT", "order"),
-            ]);
-        } else {
-            echo Dropdown::getDropdownName("glpi_plugin_order_ordertaxes", $taxes);
-        }
-
-        echo "</td>";
-        echo "</tr>";
-
-        /* supplier of order */
-        echo "<tr class='tab_bg_1'><td>" . __s("Supplier") . ": </td>";
-        echo "<td>";
-        if ($canedit && !$this->checkIfDetailExists($ID)) {
-            $rand = mt_rand();
-
-            Supplier::dropdown([
-                'name'    => "suppliers_id",
-                'rand'    => $rand,
-                'value'   => $this->fields["suppliers_id"],
-                'entity'  => $this->fields["entities_id"],
-            ]);
-
-            $params = [
-                'suppliers_id' => '__VALUE__',
-                'fieldname'    => 'contacts_id',
             ];
-            Ajax::updateItemOnSelectEvent(
-                'dropdown_suppliers_id' . $rand,
-                'show_contacts_id' . $rand,
-                "../ajax/dropdownSupplier.php",
-                $params,
-            );
-        } else {
-            $supplier = new Supplier();
-            if ($supplier->can($this->fields['suppliers_id'], READ)) {
-                echo $supplier->getLink();
-            } else {
-                echo Dropdown::getDropdownName("glpi_suppliers", $this->fields["suppliers_id"]);
-            }
         }
 
-        echo "</td>";
+        // Supplier: changed while the order has no item yet; its contacts follow it
+        $supplier_editable = $canedit && !$this->checkIfDetailExists($ID);
+        $supplier_rand     = mt_rand();
+        $supplier_script   = '';
+        if ($supplier_editable) {
+            $supplier_script = Ajax::updateItemOnSelectEvent(
+                'dropdown_suppliers_id' . $supplier_rand,
+                'show_contacts_id' . $supplier_rand,
+                $CFG_GLPI['root_doc'] . '/plugins/order/ajax/dropdownSupplier.php',
+                [
+                    'suppliers_id' => '__VALUE__',
+                    'fieldname'    => 'contacts_id',
+                ],
+                false,
+            );
+        }
 
-        /* linked contact of the supplier of order */
-        echo "<td>" . __s("Contact") . ": </td>";
-        echo "<td><span id='show_contacts_id'>";
+        $contacts_html = null;
         if ($canedit) {
-            echo sprintf("<span id='show_contacts_id%d'>", $rand);
-            // Make a select box
-            $criteria = [
-                'SELECT' => ['c.id', 'c.name', 'c.firstname'],
-                'FROM' => 'glpi_contacts AS c',
-                'LEFT JOIN' => [
-                    'glpi_contacts_suppliers AS s' => [
-                        'ON' => [
-                            's' => 'contacts_id',
-                            'c' => 'id',
+            $contacts = [0 => Dropdown::EMPTY_VALUE];
+            foreach (
+                $DB->request([
+                    'SELECT'    => ['c.id', 'c.name', 'c.firstname'],
+                    'FROM'      => 'glpi_contacts AS c',
+                    'LEFT JOIN' => [
+                        'glpi_contacts_suppliers AS s' => [
+                            'ON' => [
+                                's' => 'contacts_id',
+                                'c' => 'id',
+                            ],
                         ],
                     ],
-                ],
-                'WHERE' => [
-                    's.suppliers_id' => $this->fields['suppliers_id'],
-                ],
-                'ORDER' => 'c.name',
+                    // A new order has no supplier yet: an integer, not an empty string, for the query
+                    'WHERE'     => ['s.suppliers_id' => (int) $this->fields['suppliers_id']],
+                    'ORDER'     => 'c.name',
+                ]) as $data
+            ) {
+                $contacts[$data['id']] = formatUserName(0, '', $data['name'], $data['firstname']);
+            }
+
+            $contacts_html = Dropdown::showFromArray('contacts_id', $contacts, [
+                'value'   => $this->fields['contacts_id'],
+                'rand'    => $supplier_rand,
+                'display' => false,
+            ]);
+        }
+
+        // The values shown when the order may not be changed, escaped HTML
+        $texts = [];
+        if (!$canedit || !$supplier_editable) {
+            $supplier = new Supplier();
+            $texts['supplier'] = $this->fields['suppliers_id'] > 0 && $supplier->can($this->fields['suppliers_id'], READ)
+                ? $supplier->getLink()
+                : htmlescape(Dropdown::getDropdownName('glpi_suppliers', $this->fields['suppliers_id']));
+        }
+
+        if (!$canedit) {
+            $budget = new Budget();
+            $name   = static fn(string $table, $id): string => htmlescape(Dropdown::getDropdownName($table, $id));
+            $texts += [
+                'name'            => htmlescape($this->fields['name']),
+                'order_date'      => htmlescape(Html::convDate($this->fields['order_date'])),
+                'num_order'       => htmlescape($this->fields['num_order']),
+                'ordertype'       => $name('glpi_plugin_order_ordertypes', $this->fields['plugin_order_ordertypes_id']),
+                'orderstate'      => $name('glpi_plugin_order_orderstates', $this->getState()),
+                'budget'          => $this->fields['budgets_id'] > 0 && $budget->can($this->fields['budgets_id'], READ)
+                    ? $budget->getLink()
+                    : $name('glpi_budgets', $this->fields['budgets_id']),
+                'location'        => $name('glpi_locations', $this->fields['locations_id']),
+                'payment'         => $name('glpi_plugin_order_orderpayments', $this->fields['plugin_order_orderpayments_id']),
+                'ecotax_price'    => htmlescape(Html::formatNumber($this->fields['ecotax_price'])),
+                'port_price'      => htmlescape(Html::formatNumber($this->fields['port_price'])),
+                'ecotax_tax'      => $name('glpi_plugin_order_ordertaxes', $this->fields['plugin_order_ordertaxes_ecotax_id']),
+                'port_tax'        => $name('glpi_plugin_order_ordertaxes', $values['ordertaxes_id']),
+                'contact'         => $name('glpi_contacts', $this->fields['contacts_id']),
+                'helpdesk'        => htmlescape(Dropdown::getYesNo($this->fields['is_helpdesk_visible'])),
+                'duedate'         => htmlescape(Html::convDate($this->fields['duedate'])),
+                'global_discount' => htmlescape(Html::formatNumber($this->fields['global_discount'])),
+                'account_section' => $name('glpi_plugin_order_accountsections', $this->fields['plugin_order_accountsections_id']),
+                'comment'         => nl2br(htmlescape($this->fields['comment'])),
+                'author'          => htmlescape($this->fields['users_id'] ? (string) getUserName($this->fields['users_id']) : ''),
+                'author_group'    => $name('glpi_groups', $this->fields['groups_id']),
+                'recipient'       => htmlescape($this->fields['users_id_delivery'] ? (string) getUserName($this->fields['users_id_delivery']) : ''),
+                'recipient_group' => $name('glpi_groups', $this->fields['groups_id_delivery']),
             ];
-            $result = $DB->request($criteria);
-            $number = count($result);
-
-            $values = [0 => Dropdown::EMPTY_VALUE];
-            if ($number !== 0) {
-                foreach ($result as $data) {
-                    $values[$data['id']] = formatUserName(0, '', $data['name'], $data['firstname']);
-                }
-            }
-
-            Dropdown::showFromArray("contacts_id", $values, [
-                'value' => $this->fields['contacts_id'],
-                'rand'  => $rand,
-            ]);
-            echo "</span>\n";
-        } else {
-            echo Dropdown::getDropdownName("glpi_contacts", $this->fields["contacts_id"]);
         }
 
-        echo "</span></td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1'>";
-        echo "<td>" . __s("Associable to a ticket") . "&nbsp;:</td><td>";
-        if ($canedit) {
-            Dropdown::showYesNo('is_helpdesk_visible', $this->fields['is_helpdesk_visible']);
-        } else {
-            echo Dropdown::getYesNo($this->fields['is_helpdesk_visible']);
+        $budget_status = null;
+        if ($this->fields['budgets_id'] > 0) {
+            $budget_status = match (self::isOverBudget($ID)) {
+                self::ORDER_IS_OVER_BUDGET  => 'over',
+                self::ORDER_IS_EQUAL_BUDGET => 'equal',
+                default                     => null,
+            };
         }
 
-        echo "</td>";
-        echo "<td>";
-        echo __s("Estimated due date", "order") . ":";
-        if ($this->isDelivered() && $this->fields['deliverydate']) {
-            echo "<br/>" . __s("Delivery date") . ":";
-        }
-
-        echo " </td><td>";
-        if ($canedit) {
-            $value = $this->fields["duedate"] == null ? '' : $this->fields["duedate"];
-            Html::showDateField('duedate', [
-                'value'        => $value,
-                'maybeempty'   => true,
-                'canedit'      => true,
-            ]);
-        } else {
-            echo Html::convDate($this->fields["duedate"]);
-        }
-
-        if ($this->shouldBeAlreadyDelivered()) {
-            echo "<br/><span class='red'>" . __s("Due date overtaken", "order") . "</span>";
-        }
-
-        if ($this->isDelivered() && $this->fields['deliverydate']) {
-            echo "<br/>" . Html::convDate($this->fields['deliverydate']);
-        }
-
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1'>";
-        echo "<td>" . __s("Global discount to apply to items", 'order') . "&nbsp;:</td><td>";
-        if ($canedit) {
-            echo "<input type='number' class='form-control' min='0' step='" . PLUGIN_ORDER_NUMBER_STEP . "' name='global_discount' size='5'"
-            . ' value="' . Html::formatNumber($this->fields["global_discount"], true) . "\" class='smalldecimal'>";
-        } else {
-            echo Html::formatNumber($this->fields["global_discount"]);
-        }
-
-        echo "%</td>";
-        echo "<td>";
-        echo "</td>";
-        echo "</tr>";
-
-        /* account section */
-        echo "<tr class='tab_bg_1'>";
-        echo "<td>";
-        if (!$config->isAccountSectionDisplayed()) {
-            echo "<span style='display:none'>";
-        }
-
-        echo __s("Account section", "order") . " :";
-        if (!$config->isAccountSectionDisplayed()) {
-            echo "</span>";
-        }
-
-        echo "</td>";
-
-        echo "<td>";
-        if (!$config->isAccountSectionDisplayed()) {
-            echo "<span style='display:none'>";
-        }
-
-        if ($canedit) {
-            PluginOrderAccountsection::Dropdown([
-                'name'  => "plugin_order_accountsections_id",
-                'value' => $this->fields["plugin_order_accountsections_id"],
-            ]);
-        } else {
-            echo Dropdown::getDropdownName(
-                "glpi_plugin_order_accountsections",
-                $this->fields["plugin_order_accountsections_id"],
-            );
-        }
-
-        if ($config->isAccountSectionMandatory()) {
-            echo " <span class='red'>*</span>";
-        }
-
-        if (!$config->isAccountSectionDisplayed()) {
-            echo "</span>";
-        }
-
-        echo "</td>";
-        echo "<td colspan='2'></td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1'>";
-        echo "<td colspan='2' class='center'>" . $datestring;
-        if (!$template && !empty($this->fields['template_name'])) {
-            echo "<span class='small_space'>(" . __s("Template name") . "&nbsp;: "
-            . $this->fields['template_name'] . ")</span>";
-        }
-
-        echo "</td><td colspan='2'></td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1'>";
-
-        //comments of order
-        echo "<td>" . __s("Comments") . ":  </td>";
-        echo "<td colspan='3' align='center'>";
-        if ($canedit) {
-            echo "<textarea cols='40' rows='3' name='comment' class='form-control'>" . htmlescape($this->fields["comment"]) . "</textarea>";
-        } else {
-            echo htmlescape($this->fields["comment"]);
-        }
-
-        echo "</td></tr>";
-
-        echo "<tr class='tab_bg_1'>";
-        echo "<th colspan='2'>" . __s("Actor") . "</th>";
-        if ($ID > 0 && !$template) {
-            echo "<th colspan='2'>" . __s("Cost") . "</th></tr>";
-        } else {
-            echo "<th colspan='2'></th>";
-        }
-
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1'>";
-        echo "<td colspan='2'>";
-        echo "<table class='format'>";
-        echo "<tr class='tab_bg_1'><td>" . __s("Author") . ":</td><td style='width: 170px;'>";
-        if ($canedit) {
-            $value = $template == 'newcomp' ? Session::getLoginUserID() : $this->fields['users_id'];
-            User::Dropdown([
-                'name'   => 'users_id',
-                'value'  => $value,
-                'right'  => 'interface',
-                'entity' => $this->fields["entities_id"],
-                'width'  => '150px',
-            ]);
-        } elseif ($this->fields['users_id']) {
-            $output = "";
-            if ($user->getFromDB($this->fields['users_id'])) {
-                $output = formatUserName(
-                    $this->fields['users_id'],
-                    $user->fields['name'],
-                    $user->fields['realname'],
-                    $user->fields['firstname'],
-                );
-            }
-
-            echo $output;
-        }
-
-        echo "</td>";
-        echo "<td>" . __s("Author group", "order") . ":</td>";
-        echo "<td style='width: 180px;'>";
-        if ($canedit) {
-            if (empty($ID) || $ID < 0) {
-                $groups_id = empty($this->fields['groups_id']) ? $config->getDefaultAuthorGroup() : $this->fields['groups_id'];
-            } else {
-                $groups_id = $this->fields['groups_id'];
-            }
-
-            Group::Dropdown([
-                'value' => $groups_id,
-                'width'  => '150px',
-            ]);
-        } else {
-            echo Dropdown::getDropdownName('glpi_groups', $this->fields['groups_id']);
-        }
-
-        echo "</td></tr>";
-        echo "<tr class='tab_bg_1'>";
-        echo "<td>" . __s("Recipient") . ":</td>";
-        echo "<td style='width: 170px;'>";
-        if ($canedit) {
-            if (empty($ID) || $ID < 0) {
-                if (! empty($this->fields['users_id_delivery'])) {
-                    $users_id = $this->fields['users_id_delivery'];
-                } else {
-                    $users_id = $config->getDefaultRecipient();
-                }
-            } else {
-                $users_id = $this->fields['users_id_delivery'];
-            }
-
-            User::Dropdown([
-                'name'   => 'users_id_delivery',
-                'value'  => $users_id,
-                'right'  => 'all',
-                'entity' => $this->fields["entities_id"],
-                'width'  => '150px',
-            ]);
-        } elseif ($this->fields['users_id_delivery']) {
-            $user->getFromDB($this->fields['users_id_delivery']);
-            $output = formatUserName(
-                $this->fields['users_id'],
-                $user->fields['name'],
-                $user->fields['realname'],
-                $user->fields['firstname'],
-            );
-            echo $output;
-        }
-
-        echo "</td>";
-        echo "<td>" . __s("Recipient group", "order") . ":</td>";
-        echo "<td style='width: 180px;'>";
-        if ($canedit) {
-            if (empty($ID) || $ID < 0) {
-                if (! empty($this->fields['groups_id_delivery'])) {
-                    $groups_id = $this->fields['groups_id_delivery'];
-                } else {
-                    $groups_id = $config->getDefaultRecipientGroup();
-                }
-            } else {
-                $groups_id = $this->fields['groups_id_delivery'];
-            }
-
-            Group::Dropdown([
-                'name'  => 'groups_id_delivery',
-                'value' => $groups_id,
-                'width'  => '150px',
-            ]);
-        } else {
-            echo Dropdown::getDropdownName('glpi_groups', $this->fields['groups_id_delivery']);
-        }
-
-        echo "</td>";
-        echo "</tr></table></td>";
-
-        echo "<td colspan='2'>";
-        if ($ID > 0 && !$template) {
-            $PluginOrderOrder_Item = new PluginOrderOrder_Item();
-            $prices                = $PluginOrderOrder_Item->getAllPrices($ID);
-
-            // Get ecotax details
-            $ecotaxHT = $PluginOrderOrder_Item->getEcotaxTotal($ID);
-            if ($ecotaxHT == 0) {
-                $ecotaxHT = $this->fields["ecotax_price"];
-            }
-
-            $tax = new PluginOrderOrderTax();
-            $tax->getFromDB($this->fields["plugin_order_ordertaxes_ecotax_id"]);
-            $ecotaxTVA = $ecotaxHT * ($tax->getRate() / 100);
-            $ecotaxTTC = $ecotaxHT + $ecotaxTVA;
-
-            // total price (with postage)
-            $tax->getFromDB($this->fields["plugin_order_ordertaxes_id"]);
-            $postagewithTVA = $PluginOrderOrder_Item->getPricesATI(
-                $this->fields["port_price"],
-                $tax->getRate(),
-            );
-
-            $priceHTwithpostage = $prices["priceHT"] + $this->fields["port_price"];
-
-            // total price (with taxes)
-            $total = $prices["priceTTC"] + $postagewithTVA + $ecotaxTTC;
-
-            // total TVA
-            $total_tva = $prices["priceTVA"] + ($postagewithTVA - $this->fields["port_price"]) + $ecotaxTVA;
-
-            echo "<table class='format tab_cadre' style='width: 100%'>";
-
-            // Section Articles
-            echo "<tr class='tab_bg_2'>";
-            echo "<th colspan='2' style='text-align: left; background-color: #e1e1e1;'>" . __s("Articles", "order") . "</th>";
-            echo "</tr>";
-
-            echo "<tr>";
-            echo "<td style='padding-left: 20px;'>" . __s("Price tax free", "order") . "</td>";
-            echo "<td><b>" . Html::formatNumber($prices["priceHT"]) . "</b></td>";
-            echo "</tr>";
-
-            // Section Ecotax
-            echo "<tr class='tab_bg_2'>";
-            echo "<th colspan='2' style='text-align: left; background-color: #e1e1e1;'>" . __s("Eco-responsibility fees", "order") . "</th>";
-            echo "</tr>";
-
-            echo "<tr>";
-            echo "<td style='padding-left: 20px;'>" . __s("Eco-responsibility fees (tax free)", "order") . "</td>";
-            echo "<td>" . Html::formatNumber($ecotaxHT) . "</td>";
-            echo "</tr>";
-
-            echo "<tr>";
-            echo "<td style='padding-left: 20px;'>" . __s("VAT on Eco-responsibility fees", "order") . "</td>";
-            echo "<td>" . Html::formatNumber($ecotaxTVA) . "</td>";
-            echo "</tr>";
-
-            echo "<tr>";
-            echo "<td style='padding-left: 20px;'>" . __s("Eco-responsibility fees (ATI)", "order") . "</td>";
-            echo "<td><b>" . Html::formatNumber($ecotaxTTC) . "</b></td>";
-            echo "</tr>";
-
-            // Section Shipping
-            echo "<tr class='tab_bg_2'>";
-            echo "<th colspan='2' style='text-align: left; background-color: #e1e1e1;'>" . __s("Shipping", "order") . "</th>";
-            echo "</tr>";
-
-            echo "<tr>";
-            echo "<td style='padding-left: 20px;'>" . __s("Postage", "order") . "</td>";
-            echo "<td>" . Html::formatNumber($this->fields["port_price"]) . "</td>";
-            echo "</tr>";
-
-            echo "<tr>";
-            echo "<td style='padding-left: 20px;'>" . __s("VAT on postage", "order") . "</td>";
-            echo "<td>" . Html::formatNumber($postagewithTVA - $this->fields["port_price"]) . "</td>";
-            echo "</tr>";
-
-            echo "<tr>";
-            echo "<td style='padding-left: 20px;'>" . __s("Postage (ATI)", "order") . "</td>";
-            echo "<td><b>" . Html::formatNumber($postagewithTVA) . "</b></td>";
-            echo "</tr>";
-
-            // Section Totals
-            echo "<tr class='tab_bg_2'>";
-            echo "<th colspan='2' style='text-align: left; background-color: #e1e1e1;'>" . __s("Totals", "order") . "</th>";
-            echo "</tr>";
-
-            echo "<tr>";
-            echo "<td style='padding-left: 20px;'>" . __s("Total tax free", "order") . "</td>";
-            echo "<td><b>" . Html::formatNumber($priceHTwithpostage + $ecotaxHT) . "</b></td>";
-            echo "</tr>";
-
-            echo "<tr>";
-            echo "<td style='padding-left: 20px;'>" . __s("Total VAT", "order") . "</td>";
-            echo "<td><b>" . Html::formatNumber($total_tva) . "</b></td>";
-            echo "</tr>";
-
-            echo "<tr class='tab_bg_1'>";
-            echo "<td style='padding-left: 20px; font-size: 1.1em;'><strong>" . __s("Total price (ATI)", "order") . "</strong></td>";
-            echo "<td style='font-size: 1.1em;'><strong>" . Html::formatNumber($total) . "</strong></td>";
-            echo "</tr>";
-
-            echo "</table>";
-        }
-
-        echo "</td>";
-        echo "</tr>";
-
-        if ($canedit || $cancancel) {
-            $this->showFormButtons($options);
-        } else {
-            echo "</table></div>";
-            Html::closeForm();
-        }
-
-        return true;
+        return [
+            'item'              => $this,
+            'params'            => $options,
+            'canedit'           => $canedit,
+            // A canceled order may only be deleted: its own buttons, without the save of the core
+            'delete_only'       => !$canedit && $cancancel,
+            'no_form_buttons'   => !$canedit,
+            'budget_status'     => $budget_status,
+            'values'            => $values,
+            'texts'             => $texts,
+            'editable_states'   => $editable_states,
+            'budget_condition'  => $budget_condition,
+            'number_step'       => PLUGIN_ORDER_NUMBER_STEP,
+            'supplier_editable' => $supplier_editable,
+            'supplier_rand'     => $supplier_rand,
+            'supplier_script'   => $supplier_script,
+            'contacts_html'     => $contacts_html,
+            'due'               => [
+                'overtaken'     => (bool) $this->shouldBeAlreadyDelivered(),
+                'delivery_date' => $this->isDelivered() && $this->fields['deliverydate']
+                    ? Html::convDate($this->fields['deliverydate'])
+                    : null,
+            ],
+            'account_section'   => [
+                'displayed' => (bool) $config->isAccountSectionDisplayed(),
+                'mandatory' => (bool) $config->isAccountSectionMandatory(),
+            ],
+            'template_name'     => !$template && !empty($this->fields['template_name']) ? (string) $this->fields['template_name'] : null,
+            'costs'             => $ID > 0 && !$template ? $this->getFormCosts($ID) : null,
+        ];
     }
 
+
+    /**
+     * Costs of an order, for its form: articles, eco-responsibility fees, shipping, totals
+     *
+     * @return list<array{title: string, lines: list<array{label: string, value: string, strong: bool}>}>
+     */
+    private function getFormCosts(int $ID): array
+    {
+        $order_item = new PluginOrderOrder_Item();
+        $prices     = $order_item->getAllPrices($ID);
+
+        // Eco-responsibility fees: those of the items, else the ones of the order
+        $ecotaxHT = $order_item->getEcotaxTotal($ID);
+        if ($ecotaxHT == 0) {
+            $ecotaxHT = $this->fields['ecotax_price'];
+        }
+
+        $tax = new PluginOrderOrderTax();
+        $tax->getFromDB($this->fields['plugin_order_ordertaxes_ecotax_id']);
+
+        $ecotaxTVA = $ecotaxHT * ($tax->getRate() / 100);
+        $ecotaxTTC = $ecotaxHT + $ecotaxTVA;
+
+        // Total price (with postage)
+        $tax->getFromDB($this->fields['plugin_order_ordertaxes_id']);
+        $postagewithTVA     = $order_item->getPricesATI($this->fields['port_price'], $tax->getRate());
+        $priceHTwithpostage = $prices['priceHT'] + $this->fields['port_price'];
+
+        // Total price and VAT (with taxes)
+        $total     = $prices['priceTTC'] + $postagewithTVA + $ecotaxTTC;
+        $total_tva = $prices['priceTVA'] + ($postagewithTVA - $this->fields['port_price']) + $ecotaxTVA;
+
+        $line = static fn(string $label, $value, bool $strong = false): array => [
+            'label'  => $label,
+            'value'  => Html::formatNumber($value),
+            'strong' => $strong,
+        ];
+
+        return [
+            [
+                'title' => __('Articles', 'order'),
+                'lines' => [$line(__('Price tax free', 'order'), $prices['priceHT'], true)],
+            ],
+            [
+                'title' => __('Eco-responsibility fees', 'order'),
+                'lines' => [
+                    $line(__('Eco-responsibility fees (tax free)', 'order'), $ecotaxHT),
+                    $line(__('VAT on Eco-responsibility fees', 'order'), $ecotaxTVA),
+                    $line(__('Eco-responsibility fees (ATI)', 'order'), $ecotaxTTC, true),
+                ],
+            ],
+            [
+                'title' => __('Shipping', 'order'),
+                'lines' => [
+                    $line(__('Postage', 'order'), $this->fields['port_price']),
+                    $line(__('VAT on postage', 'order'), $postagewithTVA - $this->fields['port_price']),
+                    $line(__('Postage (ATI)', 'order'), $postagewithTVA, true),
+                ],
+            ],
+            [
+                'title' => __('Totals', 'order'),
+                'lines' => [
+                    $line(__('Total tax free', 'order'), $priceHTwithpostage + $ecotaxHT, true),
+                    $line(__('Total VAT', 'order'), $total_tva, true),
+                    $line(__('Total price (ATI)', 'order'), $total, true),
+                ],
+            ],
+        ];
+    }
 
     public function addStatusLog($orders_id, $status, $comments = '')
     {
@@ -1674,71 +1302,70 @@ class PluginOrderOrder extends CommonDBTM
     {
         $this->getFromDB($orders_id);
 
-        echo "<form method='post' name='form' action=\"" . Toolbox::getItemTypeFormURL('PluginOrderOrder') . '">';
-        echo "<div align='center'><table class='tab_cadre_fixe'>";
-        echo "<tr class='tab_bg_2'><th colspan='3'>"
-         . __s("Validation process", "order") . "</th></tr>";
+        $can_display = $this->can($orders_id, READ) && $this->canDisplayValidationForm($orders_id);
+        $has_details = $can_display && $this->checkIfDetailExists($orders_id);
 
-        if ($this->can($orders_id, READ) && $this->canDisplayValidationForm($orders_id)) {
-            if ($this->checkIfDetailExists($orders_id)) {
-                echo "<tr class='tab_bg_1'>";
-                echo "<td valign='top' align='right'>";
-                echo __s("Comments") . ":&nbsp;";
-                echo "</td>";
-                echo "<td valign='top' align='left'>";
-                echo "<textarea cols='40' rows='4' name='comment'></textarea>";
-                echo "</td>";
+        // Buttons of the validation process: name, label, confirmation and style
+        $buttons = [];
+        if ($has_details) {
+            if ($this->canCancelOrder()) {
+                $buttons[] = [
+                    'name'    => 'cancel_order',
+                    'label'   => __("Cancel order", "order"),
+                    'confirm' => __("Do you really want to cancel this order ? This option is irreversible !", "order"),
+                    'class'   => 'btn-outline-danger',
+                    'icon'    => 'ti ti-ban',
+                ];
+            }
 
-                echo "<td align='center'>";
-                echo Html::hidden('id', ['value' => $orders_id]);
+            if ($this->canValidateOrder()) {
+                $buttons[] = [
+                    'name'    => 'validate',
+                    'label'   => __("Validate order", "order"),
+                    'confirm' => null,
+                    'class'   => 'btn-success',
+                    'icon'    => 'ti ti-check',
+                ];
+            }
 
-                $link = "";
+            if ($this->canCancelValidationRequest()) {
+                $buttons[] = [
+                    'name'    => 'cancel_waiting_for_approval',
+                    'label'   => __("Cancel ask for validation", "order"),
+                    'confirm' => __("Do you want to cancel the validation approval ?", "order"),
+                    'class'   => 'btn-outline-secondary',
+                    'icon'    => 'ti ti-arrow-back-up',
+                ];
+            }
 
-                if ($this->canCancelOrder()) {
-                    echo "<input type='submit' data-order-confirm=\""
-                    . __s("Do you really want to cancel this order ? This option is irreversible !", "order")
-                    . "\" name='cancel_order' value=\"" . __s("Cancel order", "order") . "\" class='submit'>";
-                    $link = "<br><br>";
-                }
+            if ($this->canDoValidationRequest()) {
+                $buttons[] = [
+                    'name'    => 'waiting_for_approval',
+                    'label'   => __("Ask for validation", "order"),
+                    'confirm' => null,
+                    'class'   => 'btn-primary',
+                    'icon'    => 'ti ti-send',
+                ];
+            }
 
-                if ($this->canValidateOrder()) {
-                    echo $link . "<input type='submit' name='validate' value=\""
-                    . __s("Validate order", "order") . "\" class='submit'>";
-                    $link = "<br><br>";
-                }
-
-                if ($this->canCancelValidationRequest()) {
-                    echo $link . "<input type='submit' data-order-confirm=\""
-                    . __s("Do you want to cancel the validation approval ?", "order")
-                    . "\" name='cancel_waiting_for_approval' value=\""
-                    . __s("Cancel ask for validation", "order") . "\" class='submit'>";
-                    $link = "<br><br>";
-                }
-
-                if ($this->canDoValidationRequest()) {
-                    echo $link . "<input type='submit' name='waiting_for_approval' value=\""
-                    . __s("Ask for validation", "order") . "\" class='submit'>";
-                    $link = "<br><br>";
-                }
-
-                if ($this->canUndoValidation()) {
-                    echo $link . "<input type='submit' data-order-confirm=\""
-                    . __s("Do you really want to edit the order ?", "order")
-                    . "\" name='undovalidation' value=\""
-                    . __s("Edit order", "order") . "\" class='submit'>";
-                    $link = "<br><br>";
-                }
-
-                echo "</td>";
-                echo "</tr>";
-            } else {
-                echo "<tr class='tab_bg_2 center'><td>"
-                . __s("Thanks to add at least one equipment on your order.", "order") . "</td></tr>";
+            if ($this->canUndoValidation()) {
+                $buttons[] = [
+                    'name'    => 'undovalidation',
+                    'label'   => __("Edit order", "order"),
+                    'confirm' => __("Do you really want to edit the order ?", "order"),
+                    'class'   => 'btn-outline-warning',
+                    'icon'    => 'ti ti-pencil',
+                ];
             }
         }
 
-        echo "</table></div>";
-        Html::closeForm();
+        TemplateRenderer::getInstance()->display('@order/order_validation.html.twig', [
+            'form_url'    => Toolbox::getItemTypeFormURL(self::class),
+            'orders_id'   => (int) $orders_id,
+            'can_display' => $can_display,
+            'has_details' => $has_details,
+            'buttons'     => $buttons,
+        ]);
     }
 
 
@@ -1747,53 +1374,25 @@ class PluginOrderOrder extends CommonDBTM
         /** @var array $CFG_GLPI */
         global $CFG_GLPI;
 
-        echo "<form action='" . $CFG_GLPI['root_doc'] . "/plugins/order/front/export.php?id=" . $ID
-        . "&display_type=" . Search::PDF_OUTPUT_LANDSCAPE . "' method=\"GET\" target='_blank'>";
-        echo '<div align="center">';
-        echo "<table class='tab_cadre_fixe'>";
-        echo "<tr><th colspan='2'>" . __s("Order Generation", "order") . "</th></tr>";
+        $has_template = PluginOrderPreference::atLeastOneTemplateExists();
+        $can_generate = $has_template
+            && ($this->getState() > PluginOrderOrderState::DRAFT || static::canGenerateWithoutValidation());
+        $has_sign     = $can_generate && PluginOrderPreference::atLeastOneSignatureExists();
+        $users_id     = Session::getLoginUserID();
 
-        if (PluginOrderPreference::atLeastOneTemplateExists()) {
-            if ($this->getState() > PluginOrderOrderState::DRAFT || static::canGenerateWithoutValidation()) {
-                $template = PluginOrderPreference::checkPreferenceTemplateValue(Session::getLoginUserID());
-                echo "<tr class='tab_bg_1'>";
-                echo "<td>" . __s("Use this model", "order") . "</td>";
-                echo "<td>";
-                PluginOrderPreference::dropdownFileTemplates($template);
-                echo "</td>";
-                echo "</tr>";
-
-                if (PluginOrderPreference::atLeastOneSignatureExists()) {
-                    echo "<tr class='tab_bg_1'>";
-                    $signature = PluginOrderPreference::checkPreferenceSignatureValue(Session::getLoginUserID());
-                    echo "<td class='center'>" . __s("Use this sign", "order") . "</td>";
-                    echo "<td class='center' >";
-                    PluginOrderPreference::dropdownFileSignatures($signature);
-                    echo "</td>";
-                    echo "</tr>";
-                } else {
-                    echo Html::hidden('sign', ['value' => 0]);
-                }
-
-                echo "<tr class='tab_bg_1'>";
-                echo "<td class='center' colspan='2'>";
-                echo Html::hidden('id', ['value' => $ID]);
-                echo "<input type='submit' value=\"" . __s("Order Generation", "order") . "\" class='submit' >";
-                echo "</td>";
-                echo "</tr>";
-            }
-        } else {
-            echo "<tr class='tab_bg_1'>";
-            echo "<td class='center'>";
-            echo "<a href='" . $CFG_GLPI['root_doc'] . "/front/preference.php?forcetab=order_1'>"
-            . __s("Thanks to select a model into your preferences", "order") . "</a>";
-            echo "</td>";
-            echo "</tr>";
-        }
-
-        echo "</table>";
-        echo "</div>";
-        Html::closeForm();
+        TemplateRenderer::getInstance()->display('@order/order_generation.html.twig', [
+            'orders_id'       => (int) $ID,
+            'export_url'      => $CFG_GLPI['root_doc'] . '/plugins/order/front/export.php',
+            'display_type'    => Search::PDF_OUTPUT_LANDSCAPE,
+            'preferences_url' => $CFG_GLPI['root_doc'] . '/front/preference.php?forcetab=order_1',
+            'has_template'    => $has_template,
+            'can_generate'    => $can_generate,
+            'has_sign'        => $has_sign,
+            'templates'       => $can_generate ? PluginOrderPreference::getTemplateChoices() : [],
+            'template'        => $can_generate ? PluginOrderPreference::checkPreferenceTemplateValue($users_id) : '',
+            'signatures'      => $has_sign ? PluginOrderPreference::getSignatureChoices() : [],
+            'signature'       => $has_sign ? PluginOrderPreference::checkPreferenceSignatureValue($users_id) : '',
+        ]);
     }
 
 
@@ -1815,7 +1414,12 @@ class PluginOrderOrder extends CommonDBTM
         $extensionPattern = '/\.(' . implode('|', array_map(fn($ext) => preg_quote((string) $ext, '/'), PLUGIN_ORDER_SIGNATURE_EXTENSION)) . ')$/';
         if (
             !empty($signature)
-            && (preg_match('/[\\\\\/]/', $signature) !== 0 || preg_match($extensionPattern, $signature) === 0)
+            && (
+                preg_match('/[\\\\\/]/', $signature) !== 0
+                || preg_match($extensionPattern, $signature) === 0
+                // A user only signs with their own signatures
+                || !PluginOrderPreference::isOwnSignature($signature)
+            )
         ) {
             throw new RuntimeException("Invalid signature file name");
         }
@@ -2129,38 +1733,26 @@ class PluginOrderOrder extends CommonDBTM
         global $DB;
 
         $table = self::getTable();
+        // Visible orders of the budget
         $criteria = [
             'FROM' => $table,
             'WHERE' => [
-                'budgets_id' => $budgets_id,
+                'budgets_id'  => $budgets_id,
                 'is_template' => 0,
-            ],
-            'ORDER' => ['entities_id', 'name'],
+            ] + getEntitiesRestrictCriteria($table, '', '', true),
         ];
-        $result = $DB->request($criteria);
 
-        echo "<div class='center'>";
-        if (($nb = count($result)) !== 0) {
-            $start       = $_REQUEST["start"] ?? 0;
-            // For pagination, we need to create a limited query
-            $criteria_limited = $criteria;
-            $criteria_limited['START'] = (int) $start;
-            $criteria_limited['LIMIT'] = (int) $_SESSION['glpilist_limit'];
-            $result_limited = $DB->request($criteria_limited);
+        $nb    = countElementsInTable($table, $criteria['WHERE']);
+        $start = (int) ($_REQUEST["start"] ?? 0);
+        $rows  = [];
+        $link  = Toolbox::getItemTypeFormURL(self::class);
 
-            Html::printAjaxPager(__s("Linked orders", "order"), $start, $nb);
-
-            echo "<table class='tab_cadre_fixe'>";
-            echo "<tr>";
-            echo "<th style='width:15%;'>" . _sn("Action", "Actions", 2) . "</th>";
-            echo "<th>" . __s("Name") . "</th>";
-            echo "<th>" . __s("Order status", "order") . "</th>";
-            echo "<th>" . __s("Entity") . "</th>";
-            echo "<th>" . __s("Price tax free", "order") . "</th>";
-            echo "<th>" . __s("Price ATI", "order") . "</th>";
-            echo "</tr>";
-
-            $orders = iterator_to_array($result_limited, false);
+        if ($nb > 0) {
+            $orders = iterator_to_array($DB->request($criteria + [
+                'ORDER' => ['entities_id', 'name'],
+                'START' => $start,
+                'LIMIT' => (int) $_SESSION['glpilist_limit'],
+            ]), false);
 
             // Prices of the displayed orders, in one query
             $all_prices = [];
@@ -2182,13 +1774,13 @@ class PluginOrderOrder extends CommonDBTM
                 }
             }
 
-            $PluginOrderOrder_Item = new PluginOrderOrder_Item();
+            $order_item   = new PluginOrderOrder_Item();
+            $order        = new self();
             $tax_rates    = [];
             $state_names  = [];
             $entity_names = [];
-            $total = 0;
             foreach ($orders as $data) {
-                $prices = $all_prices[$data["id"]] ?? ['priceTTC' => null, 'priceHT' => null];
+                $prices = $all_prices[$data["id"]] ?? ['priceTTC' => 0, 'priceHT' => 0];
 
                 if (!isset($tax_rates[$data["plugin_order_ordertaxes_id"]])) {
                     $tax = new PluginOrderOrderTax();
@@ -2196,69 +1788,52 @@ class PluginOrderOrder extends CommonDBTM
                     $tax_rates[$data["plugin_order_ordertaxes_id"]] = $tax->getRate();
                 }
 
-                $postagewithTVA        = $PluginOrderOrder_Item->getPricesATI(
+                $postage_ati = $order_item->getPricesATI(
                     $data["port_price"],
                     $tax_rates[$data["plugin_order_ordertaxes_id"]],
                 );
 
-                //if state is cancel do not decremente total already use
-                if ($data['plugin_order_orderstates_id'] !== PluginOrderOrderState::CANCELED) {
-                    $total += $prices["priceHT"];
-                }
-
-                $link   = Toolbox::getItemTypeFormURL(self::class);
-
-                echo "<tr class='tab_bg_1' align='center'>";
-                echo "<td>";
-                echo '<a href="' . $link . "?unlink_order=unlink_order&id=" . $data["id"] . '">'
-                 . __s("Unlink", "order") . "</a>";
-                echo "</td>";
-                echo "<td>";
-
-                if (self::canView()) {
-                    echo '<a href="' . $link . "?id=" . $data["id"] . '">' . htmlescape($data["name"]) . "</a>";
-                } else {
-                    echo htmlescape($data["name"]);
-                }
-
-                echo "</td>";
-
-                echo "<td>";
-                echo $state_names[$data["plugin_order_orderstates_id"]] ??= Dropdown::getDropdownName(
-                    PluginOrderOrderState::getTable(),
-                    $data["plugin_order_orderstates_id"],
-                );
-                echo "</td>";
-
-                echo "<td>";
-                echo $entity_names[$data["entities_id"]] ??= Dropdown::getDropdownName("glpi_entities", $data["entities_id"]);
-                echo "</td>";
-
-                echo "<td>";
-                echo Html::formatNumber($prices["priceHT"]);
-                echo "</td>";
-
-                echo "<td>";
-                echo Html::formatNumber($prices["priceTTC"] + $postagewithTVA);
-                echo "</td>";
-
-                echo "</tr>";
+                $rows[] = [
+                    'id'        => (int) $data['id'],
+                    'name'      => (string) $data['name'],
+                    'url'       => self::canView() ? $link . '?id=' . $data['id'] : null,
+                    'canunlink' => $order->can($data['id'], UPDATE),
+                    'state'     => $state_names[$data["plugin_order_orderstates_id"]] ??= Dropdown::getDropdownName(
+                        PluginOrderOrderState::getTable(),
+                        (int) $data["plugin_order_orderstates_id"],
+                    ),
+                    'entity'    => $entity_names[$data["entities_id"]] ??= Dropdown::getDropdownName("glpi_entities", (int) $data["entities_id"]),
+                    'price_ht'  => Html::formatNumber((float) $prices["priceHT"]),
+                    'price_ati' => Html::formatNumber((float) $prices["priceTTC"] + $postage_ati),
+                ];
             }
-
-            echo "</table></div>";
-
-            echo "<br><div class='center'>";
-            echo "<table class='tab_cadre' width='15%'>";
-            echo "<tr class='tab_bg_2'><td>" . __s("Budget already used") . ": </td>";
-            echo "<td>";
-            echo Html::formatNumber($total) . "</td>";
-            echo "</tr>";
-            echo "</table></div>";
-        } else {
-            echo "<table class='tab_cadre_fixe'>";
-            echo "<tr><td class='center'>" . __s("No item to display") . "</td></tr>";
-            echo "</table>";
         }
+
+        // Budget already used: the tax free price of all the orders of the budget, but the canceled ones
+        $used = $DB->request([
+            'SELECT'     => ['SUM' => 'items.price_discounted AS total'],
+            'FROM'       => PluginOrderOrder_Item::getTable() . ' AS items',
+            'INNER JOIN' => [
+                $table . ' AS orders' => [
+                    'ON' => [
+                        'orders' => 'id',
+                        'items'  => 'plugin_order_orders_id',
+                    ],
+                ],
+            ],
+            'WHERE' => [
+                'orders.budgets_id'  => $budgets_id,
+                'orders.is_template' => 0,
+                ['NOT' => ['orders.plugin_order_orderstates_id' => PluginOrderOrderState::CANCELED]],
+            ],
+        ])->current();
+
+        TemplateRenderer::getInstance()->display('@order/budget_orders.html.twig', [
+            'pager'    => $nb > 0 ? Html::printAjaxPager('', $start, $nb, '', false) : '',
+            'rows'     => $rows,
+            'used'     => Html::formatNumber((float) ($used['total'] ?? 0)),
+            'form_url' => $link,
+        ]);
     }
 
 
@@ -2374,36 +1949,6 @@ class PluginOrderOrder extends CommonDBTM
         }
 
         return PluginOrderOrder::ORDER_IS_UNDER_BUDGET;
-    }
-
-
-    public function displayAlertOverBudget($type)
-    {
-        $message = "";
-        switch ($type) {
-            case PluginOrderOrder::ORDER_IS_OVER_BUDGET:
-                $message = "<h3><span class='red'>"
-                       . __s("Total orders related with this budget is greater than its value.", "order")
-                       . "</span></h3>";
-                break;
-            case PluginOrderOrder::ORDER_IS_EQUAL_BUDGET:
-                $message = "<h3><span class='red'>"
-                       . __s("Total orders related with this budget is equal to its value.", "order")
-                       . "</span></h3>";
-                break;
-        }
-
-        if ($type != PluginOrderOrder::ORDER_IS_UNDER_BUDGET) {
-            echo "<div class='box' style='margin-bottom:20px;'>";
-            echo "<div class='box-tleft'><div class='box-tright'><div class='box-tcenter'>";
-            echo "</div></div></div>";
-            echo "<div class='box-mleft'><div class='box-mright'><div class='box-mcenter'>";
-            echo $message;
-            echo "</div></div></div>";
-            echo "<div class='box-bleft'><div class='box-bright'><div class='box-bcenter'>";
-            echo "</div></div></div>";
-            echo "</div>";
-        }
     }
 
 

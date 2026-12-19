@@ -28,10 +28,14 @@
  * -------------------------------------------------------------------------
  */
 
-/** @var array $CFG_GLPI */
-global $CFG_GLPI;
+use Glpi\Application\View\TemplateRenderer;
+use Glpi\Exception\Http\AccessDeniedHttpException;
 
 Session::checkLoginUser();
+
+if (!PluginOrderOrder::canView() && !PluginOrderReference::canView() && !PluginOrderBill::canView()) {
+    throw new AccessDeniedHttpException();
+}
 
 Html::header(
     __s("Orders management", "order"),
@@ -40,46 +44,7 @@ Html::header(
     "PluginOrderMenu",
 );
 
-//If there's only one possibility, do not display menu!
-if (PluginOrderOrder::canView() && !PluginOrderReference::canView() && !PluginOrderBill::canView()) {
-    Html::redirect(Toolbox::getItemTypeSearchURL('PluginOrderOrder'));
-} elseif (!PluginOrderOrder::canView() && PluginOrderReference::canView() && !PluginOrderBill::canView()) {
-    Html::redirect(Toolbox::getItemTypeSearchURL('PluginOrderReference'));
-} elseif (!PluginOrderOrder::canView() && !PluginOrderReference::canView() && PluginOrderBill::canView()) {
-    Html::redirect(Toolbox::getItemTypeSearchURL('PluginOrderBill'));
-}
-
-if (PluginOrderOrder::canView() || PluginOrderReference::canView()) {
-    echo "<div class='center'>";
-    echo "<table class='tab_cadre'>";
-    echo "<tr><th colspan='2'>" . __s("Orders management", "order") . "</th></tr>";
-
-    if (PluginOrderOrder::canView()) {
-        echo "<tr class='tab_bg_1 center'>";
-        echo "<td><i class='fa-2x " . PluginOrderOrder::getIcon() . "'></i></td>";
-        echo "<td><a href='" . Toolbox::getItemTypeSearchURL('PluginOrderOrder') . "'>"
-         . __s("Orders", "order") . "</a></td></tr>";
-    }
-
-    if (PluginOrderReference::canView()) {
-        echo "<tr class='tab_bg_1 center'>";
-        echo "<td><i class='fa-2x " . PluginOrderReference::getIcon() . "'></i></td>";
-        echo "<td><a href='" . Toolbox::getItemTypeSearchURL('PluginOrderReference') . "'>"
-         . __s("Products references", "order") . "</a></td></tr>";
-    }
-
-    if (PluginOrderBill::canView()) {
-        echo "<tr class='tab_bg_1 center'>";
-        echo "<td><i class='fa-2x " . PluginOrderBill::getIcon() . "'></i></td>";
-        echo "<td><a href='" . Toolbox::getItemTypeSearchURL('PluginOrderBill') . "'>"
-         . __s("Bills", "order") . "</a></td></tr>";
-    }
-
-    echo "</table></div>";
-} else {
-    echo "<div class='center'><br><br><img src=\"" . $CFG_GLPI["root_doc"]
-         . '/pics/warning.png" alt="warning"><br><br>';
-    echo "<b>" . __s("Access denied") . "</b></div>";
-}
+// The state of the orders, references and bills the user may view, and what remains to be done
+TemplateRenderer::getInstance()->display('@order/dashboard.html.twig', PluginOrderDashboard::getContext());
 
 Html::footer();
