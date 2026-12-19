@@ -801,11 +801,20 @@ class PluginOrderWizard
                 continue;
             }
 
+            // Dropdowns of GLPI giving the type and the model of the type of item, if any
+            $specs = [];
+            foreach (['types_id' => 'Type', 'models_id' => 'Model'] as $field => $suffix) {
+                if (is_a($itemtype . $suffix, CommonDropdown::class, true)) {
+                    $specs[$field] = $itemtype . $suffix;
+                }
+            }
+
             $itemtypes[] = [
                 'itemtype' => $itemtype,
                 'name'     => $item::getTypeName(1),
                 'icon'     => $item::getIcon(),
                 'count'    => $counts[$itemtype] ?? 0,
+                'specs'    => $specs,
             ];
         }
 

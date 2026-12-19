@@ -66,7 +66,14 @@ const initWizard = (form) => {
         return Number.isFinite(number) ? number : 0;
     };
 
-    const element = (name) => form.elements.namedItem(name);
+    /** Field of the form; of several fields of the same name (not radios), the enabled one */
+    const element = (name) => {
+        const field = form.elements.namedItem(name);
+        if (field instanceof RadioNodeList && field[0]?.type !== 'radio') {
+            return [...field].find((input) => !input.disabled) ?? null;
+        }
+        return field;
+    };
 
     const valueOf = (name) => {
         const field = element(name);
@@ -151,8 +158,16 @@ const initWizard = (form) => {
         return td;
     };
 
+    /*
+     * The dropdowns of GLPI (select2) only trigger their changes through jQuery, which calls the
+     * "on" handler properties of the element and its ancestors as well: the handler property of
+     * the form gets both these changes and the native ones, without any jQuery code here.
+     */
+    const changeHandlers = [];
+    form.onchange = (event) => changeHandlers.forEach((handler) => handler(event));
+
     const onChange = (name, callback) => {
-        form.addEventListener('change', (event) => {
+        changeHandlers.push((event) => {
             if (event.target.name === name) {
                 callback(event);
             }
@@ -527,14 +542,20 @@ const initWizard = (form) => {
         const loadSpecifications = async () => {
             const itemtype = valueOf('itemtype');
             form.querySelector('[data-wizard-type-label]').textContent = displayOf('itemtype');
-            const data = itemtype !== '' ? await post('reference_specs', {itemtype, entities_id: valueOf('entities_id')}) : null;
-            for (const [field, list] of [['types_id', 'types'], ['models_id', 'models'], ['templates_id', 'templates']]) {
-                const select  = form.querySelector(`[data-wizard-spec="${field}"]`);
-                const options = data?.[list] ?? null;
-                const value   = select.value !== '0' ? select.value : preset[field];
-                fillSelect(select, options ?? [], value);
-                form.querySelector(`[data-wizard-spec-field="${field}"]`).classList.toggle('d-none', options === null);
-            }
+            // Type and model: the dropdowns of the chosen type of item only, the others are not sent
+            form.querySelectorAll('[data-wizard-spec-for]').forEach((container) => {
+                const chosen = container.dataset.wizardSpecFor === itemtype;
+                container.classList.toggle('d-none', !chosen);
+                container.querySelectorAll('select').forEach((select) => {
+                    select.disabled = !chosen;
+                });
+            });
+
+            const data     = itemtype !== '' ? await post('reference_specs', {itemtype, entities_id: valueOf('entities_id')}) : null;
+            const select   = form.querySelector('[data-wizard-spec="templates_id"]');
+            const options  = data?.templates ?? null;
+            fillSelect(select, options ?? [], select.value !== '0' ? select.value : preset.templates_id);
+            form.querySelector('[data-wizard-spec-field="templates_id"]').classList.toggle('d-none', options === null);
         };
 
         const existing = form.querySelector('[data-wizard-existing]');

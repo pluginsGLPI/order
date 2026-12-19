@@ -104,18 +104,32 @@
         {{ fields.dropdownField('Manufacturer', 'manufacturers_id', values.manufacturers_id, 'Manufacturer'|itemtype_name(1), col2) }}
         {{ fields.textField('manufacturers_reference', values.manufacturers_reference, __('Manufacturer reference', 'order'), col2) }}
         {{ fields.numberField('ecotax_price', values.ecotax_price, __('Eco-responsibility fees', 'order'), col2|merge({step: number_step, min: 0})) }}
-        {% for field, label in {types_id: __('Type'), models_id: __('Model'), templates_id: __('Template name')} %}
-            {% set select %}
-                <select class="form-select" name="{{ field }}" id="order_wizard_{{ field }}" data-wizard-spec="{{ field }}">
-                    <option value="0">{{ constant('Dropdown::EMPTY_VALUE') }}</option>
-                </select>
-            {% endset %}
-            <div class="col-12 col-md-6 d-none" data-wizard-spec-field="{{ field }}">
-                {{ fields.field(field, select, label, {is_horizontal: false, field_class: 'col-12', id: 'order_wizard_' ~ field}) }}
-            </div>
+        {# Type and model: the dropdowns of GLPI of every type of item, only those of the chosen one
+         # are shown and sent #}
+        {% for type in itemtypes %}
+            {% for field, dropdown in type.specs %}
+                <div class="col-12 col-md-6 d-none" data-wizard-spec-for="{{ type.itemtype }}">
+                    {{ fields.dropdownField(dropdown, field, values.itemtype == type.itemtype ? values[field] : 0,
+                        field == 'types_id' ? __('Type') : _n('Model', 'Models', 1),
+                        {is_horizontal: false, field_class: 'col-12'}) }}
+                </div>
+            {% endfor %}
         {% endfor %}
+        {# Templates of assets are not offered by the dropdowns of GLPI: loaded for the entity #}
+        {% set select %}
+            <select class="form-select" name="templates_id" id="order_wizard_templates_id" data-wizard-spec="templates_id">
+                <option value="0">{{ constant('Dropdown::EMPTY_VALUE') }}</option>
+            </select>
+        {% endset %}
+        <div class="col-12 col-md-6 d-none" data-wizard-spec-field="templates_id">
+            {{ fields.field('templates_id', select, __('Template name'), {is_horizontal: false, field_class: 'col-12', id: 'order_wizard_templates_id'}) }}
+        </div>
         {% if multi_entities %}
-            {{ wizard.select('entities_id', entities, values.entities_id, 'Entity'|itemtype_name(1), col2|merge({required: true}), false) }}
+            {{ fields.dropdownField('Entity', 'entities_id', values.entities_id, 'Entity'|itemtype_name(1), col2|merge({
+                required: true,
+                display_emptychoice: false,
+                entity: session('glpiactiveentities'),
+            })) }}
             {{ fields.dropdownYesNo('is_recursive', values.is_recursive, __('Child entities'), col2) }}
         {% else %}
             <input type="hidden" name="entities_id" value="{{ values.entities_id }}">
@@ -132,7 +146,7 @@
     <p class="text-secondary">{{ __('A reference without supplier may not be ordered. Suppliers may also be added later on the reference.', 'order') }}</p>
     <div class="row g-2 align-items-end bg-body-secondary rounded p-2 mx-0 mb-3">
         <div class="col-12 col-md-5">
-            {{ wizard.select('_supplier', suppliers_list, 0, __('Supplier'), {is_horizontal: false, field_class: 'col-12', mb: 'mb-0'}) }}
+            {{ fields.dropdownField('Supplier', '_supplier', 0, __('Supplier'), {is_horizontal: false, field_class: 'col-12', mb: 'mb-0'}) }}
         </div>
         <div class="col-12 col-md-3">
             <label class="form-label" for="order_wizard_supplier_code">{{ __('Reference of supplier', 'order') }}</label>
