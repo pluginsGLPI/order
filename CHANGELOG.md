@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - Plugin configuration split into tabs: general, default values, automatic actions when delivery, order lifecycle
 - Twig rendering of the configuration, profile rights, home page, order, product reference, bill, order supplier, reference supplier, supplier quality, delivery, order generation, preferences, document category, order line, order bills, order validation, budget orders, reference orders and transfer forms and tabs, and of the bill actions, reference price, item generation dropdowns and inline number Ajax fragments
 - A new product reference opens in the same tabbed form as a new order
+- The "Orders" tab of a document category shows the order icon
 - Supplier quality marks use the GLPI star rating instead of the removed rateit library
 - The lines of a delivered reference fold under its summary, and its bulk delivery form opens in place instead of being loaded by Ajax
 - The "Bills" tab of an order lists its lines with the same folded groups as the "Orders" tab of a bill

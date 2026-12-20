@@ -43,7 +43,7 @@ class PluginOrderDocumentCategory extends CommonDBTM
         $config = PluginOrderConfig::getConfig();
 
         if ($item::class == "DocumentCategory" && $config->canRenameDocuments()) {
-            return __s("Orders", "order");
+            return self::createTabEntry(__("Orders", "order"), 0, null, PluginOrderOrder::getIcon());
         }
 
         return '';
