@@ -68,9 +68,12 @@
     {% endif %}
 
     {% if canedit %}
-        {{ fields.textField('name', values.name, __('Order name', 'order')) }}
+        {# The wand of GLPI tells an autofill pattern may be used #}
+        {{ fields.textField('name', values.name, __('Order name', 'order'), {
+            tpl_mark: item.getAutofillMark('name', {withtemplate: params.withtemplate ?? 0}, values.name),
+        }) }}
         {{ fields.dateField('order_date', values.order_date, __('Date of order', 'order'), {maybeempty: true, clearable: true}) }}
-        {# Not mandatory in a template; the wand of GLPI tells an autofill pattern may be used #}
+        {# Not mandatory in a template #}
         {% set is_template_form = (params.withtemplate ?? 0) == 1 %}
         {{ fields.textField('num_order', values.num_order, __('Order number', 'order'), {
             required: not is_template_form,

@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 ### Fixed
 
 - Saving the plugin configuration now requires the right to update the GLPI configuration
+- The order number is no longer mandatory in an order template; the order name and number show the autofill mark of GLPI
+- The list of the order templates keeps the header and menu of the plugin
 - Adding, updating or deleting an order supplier detail, a reference supplier or a supplier quality survey now checks the rights on each line and its entity, not only the global right
 - Purging an order now requires the purge right (and a POST request), restoring it the delete right, as shown by the form buttons
 - Purging a bill now requires the purge right, and the bill form only accepts POST requests
