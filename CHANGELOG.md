@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- "Order lines" list in the menu, with the order number, name, date, status, supplier and type of each line, searchable and exportable
+
 ### Fixed
 
 - Saving the plugin configuration now requires the right to update the GLPI configuration

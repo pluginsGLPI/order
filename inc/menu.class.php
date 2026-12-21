@@ -90,6 +90,19 @@ class PluginOrderMenu extends CommonGLPI
             $menu['options']['bill']['lists_itemtype']  = PluginOrderBill::class;
         }
 
+        if (PluginOrderOrder_Item::canView()) {
+            $menu['options']['orderitem'] = [
+                'title' => __s('Order lines', 'order'),
+                'page'  => PluginOrderOrder_Item::getSearchURL(false),
+                'links' => [
+                    'search' => PluginOrderOrder_Item::getSearchURL(false),
+                    'lists'  => '',
+                ],
+                'lists_itemtype' => PluginOrderOrder_Item::class,
+                'icon'  => PluginOrderOrder_Item::getIcon(),
+            ];
+        }
+
         if (PluginOrderReference::canView()) {
             $menu['options']['references'] = [
                 'title' => PluginOrderReference::getTypeName(2),

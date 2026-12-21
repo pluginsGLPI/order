@@ -39,7 +39,12 @@ use PluginOrderReference_Supplier;
 use PluginOrderSurveySupplier;
 
 /**
- * The rights the front controllers check, line by line
+ * Rights of the items, as their can() gives them: the purge right, the order or reference
+ * right and the entity of each line.
+ *
+ * These tests do not call the front controllers (front/*.form.php). They only check the
+ * can() results the controllers now rely on, which were already right before the fix: a safety
+ * net against a change of the classes, not a test of the controllers.
  */
 final class RightsTest extends OrderTestCase
 {
