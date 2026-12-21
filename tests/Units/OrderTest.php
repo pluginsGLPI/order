@@ -206,6 +206,82 @@ final class OrderTest extends OrderTestCase
         );
     }
 
+    public function testBudgetUsedCountsAllTheOrdersButTheCanceledOnes(): void
+    {
+        $this->login();
+
+        $entities_id = getItemByTypeName(Entity::class, '_test_root_entity', true);
+        $budget = $this->createItem(Budget::class, [
+            'name'        => 'Order test used budget',
+            'entities_id' => $entities_id,
+            'value'       => 1000,
+        ]);
+        $reference = $this->createItem(PluginOrderReference::class, [
+            'name'        => 'Order test used budget reference',
+            'entities_id' => $entities_id,
+            'itemtype'    => Computer::class,
+        ]);
+
+        // More orders than a page of the list: all of them are counted
+        $_SESSION['glpilist_limit'] = 2;
+        $canceled_id = 0;
+        foreach ([10, 20, 30, 40] as $price) {
+            $order = $this->createItem(PluginOrderOrder::class, [
+                'name'        => 'Order test used budget order',
+                'entities_id' => $entities_id,
+                'num_order'   => mt_rand(),
+                'order_date'  => date('Y-m-d'),
+                'budgets_id'  => $budget->getID(),
+            ]);
+            $this->createItem(PluginOrderOrder_Item::class, [
+                'plugin_order_orders_id'     => $order->getID(),
+                'plugin_order_references_id' => $reference->getID(),
+                'itemtype'                   => Computer::class,
+                'items_id'                   => 0,
+                'price_taxfree'              => $price,
+                'price_discounted'           => $price,
+                'discount'                   => 0,
+            ]);
+            $canceled_id = $order->getID();
+        }
+
+        $this->assertEqualsWithDelta(100.0, PluginOrderOrder::getBudgetUsed($budget->getID()), 0.001);
+
+        // The canceled order no longer uses the budget
+        $this->updateItem(PluginOrderOrder::class, $canceled_id, [
+            'plugin_order_orderstates_id' => PluginOrderOrderState::CANCELED,
+        ]);
+        $this->assertEqualsWithDelta(60.0, PluginOrderOrder::getBudgetUsed($budget->getID()), 0.001);
+    }
+
+    public function testBudgetOrdersOnlyListTheVisibleEntities(): void
+    {
+        $this->login();
+
+        $budget = $this->createItem(Budget::class, [
+            'name'         => 'Order test entities budget',
+            'entities_id'  => getItemByTypeName(Entity::class, '_test_root_entity', true),
+            'is_recursive' => 1,
+        ]);
+        $names = [];
+        foreach (['_test_child_1', '_test_child_2'] as $entity) {
+            $order = $this->createOrder([
+                'entities_id' => getItemByTypeName(Entity::class, $entity, true),
+                'budgets_id'  => $budget->getID(),
+                'order_date'  => date('Y-m-d'),
+            ]);
+            $names[$entity] = $order->fields['name'];
+        }
+
+        $this->setEntity('_test_child_1', false);
+        ob_start();
+        PluginOrderOrder::showForBudget($budget->getID());
+        $output = ob_get_clean();
+
+        $this->assertStringContainsString($names['_test_child_1'], $output);
+        $this->assertStringNotContainsString($names['_test_child_2'], $output);
+    }
+
     public static function budgetValueProvider(): iterable
     {
         yield 'under budget' => [281, PluginOrderOrder::ORDER_IS_UNDER_BUDGET];

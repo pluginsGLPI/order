@@ -1,0 +1,89 @@
+{#
+ # -------------------------------------------------------------------------
+ # Order plugin for GLPI
+ # -------------------------------------------------------------------------
+ #
+ # LICENSE
+ #
+ # This file is part of Order.
+ #
+ # Order is free software; you can redistribute it and/or modify
+ # it under the terms of the GNU General Public License as published by
+ # the Free Software Foundation; either version 3 of the License, or
+ # (at your option) any later version.
+ #
+ # Order is distributed in the hope that it will be useful,
+ # but WITHOUT ANY WARRANTY; without even the implied warranty of
+ # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ # GNU General Public License for more details.
+ #
+ # You should have received a copy of the GNU General Public License
+ # along with Order. If not, see <http://www.gnu.org/licenses/>.
+ # -------------------------------------------------------------------------
+ # @copyright Copyright (C) 2009-2023 by Order plugin team.
+ # @license   GPLv3 https://www.gnu.org/licenses/gpl-3.0.html
+ # @link      https://github.com/pluginsGLPI/order
+ # -------------------------------------------------------------------------
+ #}
+
+{#
+ # Form of a product reference (PluginOrderReference::showForm()), in the generic form of
+ # GLPI: its header (entity) and its buttons. The type, model and template lists of the type of
+ # item are reloaded by ajax/referencespecifications.php when the type of item changes.
+ #
+ # Expected context:
+ #  - item, params:     see generic_show_form.html.twig
+ #  - popup:            the form opened in a popup, or null
+ #  - is_new:           a new reference: its type of item is chosen, else only shown
+ #  - itemtype:         the type of item of the reference
+ #  - itemtype_name:    its name
+ #  - itemtypes:        types of item offered to a new reference, by class
+ #  - itemtype_rand:    rand of the list of the types of item
+ #  - itemtype_script:  ajax reloads of the type, model and template lists
+ #  - types_html, models_html, templates_html: the lists for the type of item, null if none
+ #  - date_mod:         date of the last update, formatted
+ #  - ecotax_step:      step of the eco-responsibility fees
+ #}
+
+{% extends 'generic_show_form.html.twig' %}
+{% import 'components/form/fields_macros.html.twig' as fields %}
+
+{% block form_fields %}
+    {% if popup is not null %}
+        {{ fields.hiddenField('popup', popup) }}
+    {% endif %}
+
+    {{ fields.textField('name', item.fields['name'], __('Name')) }}
+    {{ fields.dropdownYesNo('is_active', item.fields['is_active'], __('Active')) }}
+    {{ fields.dropdownField('Manufacturer', 'manufacturers_id', item.fields['manufacturers_id'], 'Manufacturer'|itemtype_name(1)) }}
+    {{ fields.textField('manufacturers_reference', item.fields['manufacturers_reference'], __('Manufacturer reference', 'order')) }}
+
+    {% if is_new %}
+        {{ fields.dropdownArrayField('itemtype', itemtype, itemtypes, __('Item type'), {
+            display_emptychoice: true,
+            required: true,
+            rand: itemtype_rand,
+        }) }}
+        {{ itemtype_script|raw }}
+    {% else %}
+        {{ fields.htmlField('itemtype_name', itemtype_name|e, __('Item type')) }}
+        {{ fields.hiddenField('itemtype', itemtype) }}
+    {% endif %}
+
+    {{ fields.ajaxField('show_types_id', types_html, _n('Type', 'Types', 1)) }}
+    {{ fields.ajaxField('show_models_id', models_html, _n('Model', 'Models', 1)) }}
+    {{ fields.ajaxField('show_templates_id', templates_html, __('Template name')) }}
+
+    {{ fields.numberField('ecotax_price', item.fields['ecotax_price'], __('Eco-responsibility fees', 'order'), {
+        step: ecotax_step,
+        min: 0,
+    }) }}
+
+    {% if date_mod is not null %}
+        {{ fields.htmlField('date_mod', date_mod|e, __('Last update')) }}
+    {% endif %}
+
+    {{ fields.textareaField('comment', item.fields['comment'], __('Comments'), {
+        full_width: true,
+    }) }}
+{% endblock %}

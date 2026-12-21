@@ -28,7 +28,10 @@
  * -------------------------------------------------------------------------
  */
 
+use Glpi\Application\View\TemplateRenderer;
 use Glpi\Exception\Http\BadRequestHttpException;
+
+use function Safe\preg_match;
 
 /** @var array $CFG_GLPI */
 global $CFG_GLPI;
@@ -36,171 +39,64 @@ global $CFG_GLPI;
 header("Content-Type: text/html; charset=UTF-8");
 Html::header_nocache();
 Session::checkLoginUser();
+Session::checkRight(PluginOrderOrder::$rightname, READ);
 
-$reference = new PluginOrderReference();
+$action = $_POST['action'] ?? '';
 
-if (isset($_POST["action"])) {
-    switch ($_POST["action"]) {
-        case "generation":
-            echo Html::hidden(
-                'plugin_order_references_id',
-                ['value' => $_POST["plugin_order_references_id"]],
-            );
-            echo "&nbsp;";
-            echo Html::submit(_sx('button', 'Post'), ['name' => 'generation']);
-            break;
+if ($action === 'check_unicity') {
+    if (
+        !in_array($_POST['itemtype'] ?? '', $CFG_GLPI['asset_types'], true)
+        || !in_array($_POST['field'] ?? '', ['name', 'serial'], true)
+    ) {
+        throw new BadRequestHttpException();
+    }
 
-        case "createLink":
-            echo Html::hidden('itemtype', ['value' => $_POST["itemtype"]]);
-            echo Html::hidden(
-                'plugin_order_orders_id',
-                ['value' => $_POST["plugin_order_orders_id"]],
-            );
+    $itemtype = getItemForItemtype($_POST['itemtype']);
+    echo count($itemtype->find([$_POST['field'] => $_POST['field_value'] ?? ''])) > 0 ? 'false' : 'true';
+    return;
+}
 
-            $reference->getFromDB($_POST["plugin_order_references_id"]);
-            $reference->dropdownAllItemsByType(
-                "items_id",
-                $_POST["itemtype"],
-                $_SESSION["glpiactiveentities"],
-                $reference->fields["types_id"],
-                $reference->fields["models_id"],
-            );
-            echo "&nbsp;";
-            echo Html::submit(_sx('button', 'Post'), ['name' => 'createLinkWithItem']);
+$dropdowns = [
+    'update_entity'           => [Entity::class, 'entities_id'],
+    'show_location_by_entity' => [Location::class, 'locations_id'],
+    'show_group_by_entity'    => [Group::class, 'groups_id'],
+    'show_state_by_entity'    => [State::class, 'states_id'],
+];
 
-            break;
+if (!isset($dropdowns[$action])) {
+    throw new BadRequestHttpException();
+}
 
-        case "deleteLink":
-            echo "&nbsp;";
-            echo Html::submit(_sx('button', 'Post'), ['name' => 'deleteLinkWithItem']);
-            break;
+// Line of the generation form: an item index, or "mass" for the line applying to all items
+$id = (string) ($_POST['id'] ?? '');
+if (preg_match('/^(\d+|mass)$/', $id) !== 1) {
+    throw new BadRequestHttpException();
+}
 
-        case "show_location_by_entity":
-            Location::dropdown(['name'   => "id[" . $_POST['id'] . "][locations_id]",
-                'value'  => $_POST['value'] ?? 0,
-                'entity' => $_POST['entities'],
-            ]);
+[$itemtype, $field] = $dropdowns[$action];
+$name    = $id === 'mass' ? "mass[$field]" : "id[$id][$field]";
+$value   = is_numeric($_POST['value'] ?? null) ? (int) $_POST['value'] : 0;
+$options = [];
 
-            if (isset($_POST['massaction'])) {
-                $order_web_dir = $CFG_GLPI['root_doc'] . '/plugins/order';
-                Ajax::updateItemOnSelectEvent(
-                    $_POST['id'] . "[entities_id]",
-                    "show_location_by_entity_id_" . $_POST['id'],
-                    $order_web_dir . '/ajax/linkactions.php',
-                    ['entities' => '__VALUE__',
-                        'action'   => 'show_location_by_entity',
-                        'id'       => $_POST['id'],
-                    ],
-                );
-            }
+if ($action !== 'update_entity') {
+    $options['entity'] = (int) ($_POST['entities'] ?? 0);
+}
 
-            break;
-
-        case "show_group_by_entity":
-
-            if (isset($_POST['multiple']) && $_POST['multiple']) {
-                if (isset($_POST['value']) && !is_array($_POST['value'])) {
-                    $_POST['value'] = [$_POST['value']];
-                }
-
-                $_POST['value'] ??= [];
-            }
-
-            Group::dropdown(['name'      => "id[" . $_POST['id'] . "][groups_id]",
-                'entity'    => $_POST['entities'],
-                'value'  => $_POST['value'] ?? 0,
-                'condition' => ['is_itemgroup' => 1],
-                'multiple' => $_POST['multiple'] ?? false,
-            ]);
-
-            if (isset($_POST['massaction'])) {
-                $order_web_dir = $CFG_GLPI['root_doc'] . '/plugins/order';
-                Ajax::updateItemOnSelectEvent(
-                    $_POST['id'] . "[entities_id]",
-                    "show_group_by_entity_id_" . $_POST['id'],
-                    $order_web_dir . '/ajax/linkactions.php',
-                    ['entities' => '__VALUE__',
-                        'action'   => 'show_group_by_entity',
-                        'id'       => $_POST['id'],
-                    ],
-                );
-            }
-
-            break;
-
-        case "show_state_by_entity":
-            $condition = PluginOrderLink::getCondition($_POST["itemtype"] ?? "");
-            State::dropdown(['name'      => "id[" . $_POST['id'] . "][states_id]",
-                'entity'    => $_POST['entities'],
-                'value'  => $_POST['value'] ?? 0,
-                'condition' => $condition,
-            ]);
-
-            if (isset($_POST['massaction'])) {
-                $order_web_dir = $CFG_GLPI['root_doc'] . '/plugins/order';
-                Ajax::updateItemOnSelectEvent(
-                    $_POST['id'] . "[entities_id]",
-                    "show_state_by_entity_id_" . $_POST['id'],
-                    $order_web_dir . '/ajax/linkactions.php',
-                    ['entities' => '__VALUE__',
-                        'action'   => 'show_state_by_entity',
-                        'id'       => $_POST['id'],
-                    ],
-                );
-            }
-
-            break;
-
-        case "update_entity":
-            Entity::dropdown(['name'      => "id[" . $_POST['id'] . "][entities_id]",
-                'value'     => $_POST['value'],
-            ]);
-
-            $order_web_dir = $CFG_GLPI['root_doc'] . '/plugins/order';
-            Ajax::updateItemOnSelectEvent(
-                "dropdown_id[" . $_POST['id'] . "][entities_id]",
-                "show_location_by_entity_id_" . $_POST['id'],
-                $order_web_dir . '/ajax/linkactions.php',
-                ['entities' => '__VALUE__',
-                    'action'   => 'show_location_by_entity',
-                    'id'       => $_POST['id'],
-                ],
-            );
-            Ajax::updateItemOnSelectEvent(
-                "dropdown_id[" . $_POST['id'] . "][entities_id]",
-                "show_group_by_entity_id_" . $_POST['id'],
-                $order_web_dir . '/ajax/linkactions.php',
-                ['entities' => '__VALUE__',
-                    'action'   => 'show_group_by_entity',
-                    'id'       => $_POST['id'],
-                ],
-            );
-            Ajax::updateItemOnSelectEvent(
-                "dropdown_id[" . $_POST['id'] . "][entities_id]",
-                "show_state_by_entity_id_" . $_POST['id'],
-                $order_web_dir . '/ajax/linkactions.php',
-                ['entities' => '__VALUE__',
-                    'action'   => 'show_state_by_entity',
-                    'id'       => $_POST['id'],
-                ],
-            );
-            break;
-
-        case "check_unicity":
-            Session::checkRight(PluginOrderOrder::$rightname, READ);
-
-            if (
-                !in_array($_POST['itemtype'] ?? '', $CFG_GLPI['asset_types'], true)
-                || !in_array($_POST['field'] ?? '', ['name', 'serial'], true)
-            ) {
-                throw new BadRequestHttpException();
-            }
-
-            $itemtype = getItemForItemtype($_POST['itemtype']);
-            if (count($itemtype->find([$_POST['field'] => $_POST['field_value'], ])) > 0) {
-                echo "false";
-            } else {
-                echo "true";
-            }
+if ($action === 'show_group_by_entity') {
+    $options['condition'] = ['is_itemgroup' => 1];
+    if (!empty($_POST['multiple']) && $_POST['multiple'] !== 'false') {
+        $options['multiple'] = true;
+        $value = array_map(intval(...), (array) ($_POST['value'] ?? []));
     }
 }
+
+if ($action === 'show_state_by_entity') {
+    $options['condition'] = PluginOrderLink::getCondition($_POST['itemtype'] ?? '');
+}
+
+TemplateRenderer::getInstance()->display('@order/link_dropdown.html.twig', [
+    'itemtype' => $itemtype,
+    'name'     => $name,
+    'value'    => $value,
+    'options'  => $options,
+]);

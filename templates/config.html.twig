@@ -1,0 +1,118 @@
+{#
+ # -------------------------------------------------------------------------
+ # Order plugin for GLPI
+ # -------------------------------------------------------------------------
+ #
+ # LICENSE
+ #
+ # This file is part of Order.
+ #
+ # Order is free software; you can redistribute it and/or modify
+ # it under the terms of the GNU General Public License as published by
+ # the Free Software Foundation; either version 3 of the License, or
+ # (at your option) any later version.
+ #
+ # Order is distributed in the hope that it will be useful,
+ # but WITHOUT ANY WARRANTY; without even the implied warranty of
+ # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ # GNU General Public License for more details.
+ #
+ # You should have received a copy of the GNU General Public License
+ # along with Order. If not, see <http://www.gnu.org/licenses/>.
+ # -------------------------------------------------------------------------
+ # @copyright Copyright (C) 2009-2023 by Order plugin team.
+ # @license   GPLv3 https://www.gnu.org/licenses/gpl-3.0.html
+ # @link      https://github.com/pluginsGLPI/order
+ # -------------------------------------------------------------------------
+ #}
+
+{#
+ # One tab of the plugin configuration (PluginOrderConfig::showConfigTab()): each tab posts
+ # its own fields only.
+ #
+ # Expected context:
+ #  - tab:                    1 general, 2 default values, 3 delivery, 4 order lifecycle
+ #  - config:                 the fields of the configuration
+ #  - form_path, canedit:     see base_form.html.twig
+ #  - generate_assets_values: choices of the automatic generation of the assets
+ #  - can_generate_asset:     the generation is enabled (the fields of the generated assets and
+ #                            the ticket template are shown)
+ #  - entities:               active entities of the session (states of the assets)
+ #}
+
+{% extends "pages/setup/general/base_form.html.twig" %}
+{% import 'components/form/fields_macros.html.twig' as fields %}
+
+{% block config_fields %}
+    {{ fields.hiddenField('id', config['id']) }}
+
+    {% if tab == 1 %}
+        {{ fields.largeTitle(__('Plugin configuration', 'order'), 'ti ti-settings', true) }}
+
+        {{ fields.dropdownYesNo('use_validation', config['use_validation'], __('Use validation process', 'order')) }}
+        {{ fields.dropdownYesNo('generate_order_pdf', config['generate_order_pdf'], __('Order generation in ODT', 'order')) }}
+        {{ fields.dropdownYesNo('use_supplier_satisfaction', config['use_supplier_satisfaction'], __('Activate suppliers quality satisfaction', 'order')) }}
+        {{ fields.dropdownYesNo('use_supplier_informations', config['use_supplier_informations'], __("Display order's suppliers informations", 'order')) }}
+        {{ fields.colorField('shoudbedelivered_color', config['shoudbedelivered_color'], __('Color to be displayed when order due date is overtaken', 'order')) }}
+        {{ fields.dropdownYesNo('copy_documents', config['copy_documents'], __('Copy order documents when a new item is created', 'order')) }}
+        {{ fields.dropdownYesNo('rename_documents', config['rename_documents'], __('Rename documents added in order', 'order')) }}
+        {{ fields.dropdownYesNo('hide_inactive_budgets', config['hide_inactive_budgets'], __('Hide inactive budgets', 'order')) }}
+        {{ fields.dropdownYesNo('transmit_budget_change', config['transmit_budget_change'], __('Transmit budget change to linked assets', 'order')) }}
+        {{ fields.dropdownYesNo('use_free_reference', config['use_free_reference'], __('Use free references', 'order')) }}
+        {{ fields.dropdownYesNo('order_accountsection_display', config['order_accountsection_display'], __('Display account section on order form', 'order')) }}
+        {{ fields.dropdownYesNo('order_accountsection_mandatory', config['order_accountsection_mandatory'], __('Set account section as mandatory on order form', 'order')) }}
+
+    {% elseif tab == 2 %}
+        {{ fields.largeTitle(__('Default values'), 'ti ti-forms', true) }}
+
+        {{ fields.dropdownField('PluginOrderOrderTax', 'default_taxes', config['default_taxes'], __('Default VAT', 'order'), {
+            display_emptychoice: true,
+            emptylabel: __('No VAT', 'order'),
+        }) }}
+        {{ fields.dropdownField('DocumentCategory', 'documentcategories_id', config['documentcategories_id'], __('Default heading when adding a document to an order', 'order')) }}
+        {{ fields.dropdownField('Group', 'groups_id_author', config['groups_id_author'], __('Author group', 'order')) }}
+        {{ fields.dropdownField('Group', 'groups_id_recipient', config['groups_id_recipient'], __('Recipient group', 'order')) }}
+        {{ fields.dropdownField('User', 'users_id_recipient', config['users_id_recipient'], __('Recipient'), {
+            right: 'all',
+            entity: 0,
+        }) }}
+
+    {% elseif tab == 3 %}
+        {{ fields.largeTitle(__('Item'), 'ti ti-package', true) }}
+
+        {{ fields.dropdownYesNo('order_analyticnature_display', config['order_analyticnature_display'], __('Display analytic nature on item form', 'order')) }}
+        {{ fields.dropdownYesNo('order_analyticnature_mandatory', config['order_analyticnature_mandatory'], __('Set analytic nature as mandatory on item form', 'order')) }}
+        {{ fields.dropdownArrayField('generate_assets', config['generate_assets'], generate_assets_values, __('Enable automatic generation', 'order')) }}
+        {{ fields.dropdownField('State', 'default_asset_states_id', config['default_asset_states_id'], __('Default state', 'order'), {
+            entity: entities,
+        }) }}
+        {{ fields.dropdownYesNo('add_location', config['add_location'], __('Add order location to item', 'order')) }}
+        {{ fields.dropdownYesNo('add_bill_details', config['add_bill_details'], __('Add billing details to item', 'order')) }}
+        {{ fields.dropdownYesNo('add_immobilization_number', config['add_immobilization_number'], __('Add immobilization number to item', 'order')) }}
+
+        {% if can_generate_asset %}
+            {{ fields.textField('generated_name', config['generated_name'], __('Default name', 'order')) }}
+            {{ fields.textField('generated_serial', config['generated_serial'], __('Default serial number', 'order')) }}
+            {{ fields.textField('generated_otherserial', config['generated_otherserial'], __('Default inventory number', 'order')) }}
+
+            {{ fields.largeTitle(__('Ticket'), 'ti ti-alert-circle') }}
+
+            {{ fields.dropdownField('TicketTemplate', 'tickettemplates_id_delivery', config['tickettemplates_id_delivery'], 'TicketTemplate'|itemtype_name) }}
+        {% endif %}
+
+    {% elseif tab == 4 %}
+        {{ fields.largeTitle(__('Order lifecycle', 'order'), 'ti ti-arrows-exchange', true) }}
+
+        {% for name, label in {
+            'order_status_draft': __('State before validation', 'order'),
+            'order_status_waiting_approval': __('Waiting for validation state', 'order'),
+            'order_status_approved': __('Validated order state', 'order'),
+            'order_status_partially_delivred': __('Order being delivered state', 'order'),
+            'order_status_completly_delivered': __('Order delivered state', 'order'),
+            'order_status_paid': __('Order paied state', 'order'),
+            'order_status_canceled': __('Canceled order state', 'order'),
+        } %}
+            {{ fields.dropdownField('PluginOrderOrderState', name, config[name], label) }}
+        {% endfor %}
+    {% endif %}
+{% endblock %}

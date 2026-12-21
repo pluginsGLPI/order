@@ -28,6 +28,8 @@
  * -------------------------------------------------------------------------
  */
 
+use Glpi\Application\View\TemplateRenderer;
+
 use function Safe\preg_replace;
 
 class PluginOrderConfig extends CommonDBTM
@@ -95,362 +97,74 @@ class PluginOrderConfig extends CommonDBTM
     }
 
 
-    public function showForm($ID, array $options = [])
+    public function defineTabs($options = [])
     {
-        $this->getFromDB($ID);
+        $ong = [];
+        $this->addStandardTab(self::class, $ong, $options);
 
-        echo "<div class='center'>";
-        echo "<form name='form' method='post' action='" . $this->getFormURL() . "'>";
+        return $ong;
+    }
 
-        echo Html::hidden('id', ['value' => 1]);
 
-        echo "<table class='tab_cadre_fixe'>";
-
-        echo "<tr><th colspan='2'>" . __s("Plugin configuration", "order") . "</th></tr>";
-
-        echo "<tr class='tab_bg_1' align='center'>";
-        echo "<td>" . __s("Default VAT", "order") . "</td>";
-        echo "<td>";
-        PluginOrderOrderTax::Dropdown([
-            'name'                => "default_taxes",
-            'value'               => $this->fields["default_taxes"],
-            'display_emptychoice' => true,
-            'emptylabel'          => __s("No VAT", "order"),
-        ]);
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1' align='center'>";
-        echo "<td>" . __s("Use validation process", "order") . "</td>";
-        echo "<td>";
-        Dropdown::showYesNo("use_validation", $this->fields["use_validation"]);
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1' align='center'>";
-        echo "<td>" . __s("Order generation in ODT", "order") . "</td><td>";
-        Dropdown::showYesNo("generate_order_pdf", $this->fields["generate_order_pdf"]);
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1' align='center'>";
-        echo "<td>" . __s("Activate suppliers quality satisfaction", "order") . "</td>";
-        echo "<td>";
-        Dropdown::showYesNo("use_supplier_satisfaction", $this->fields["use_supplier_satisfaction"]);
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1' align='center'>";
-        echo "<td>" . __s("Display order's suppliers informations", "order") . "</td><td>";
-        Dropdown::showYesNo("use_supplier_informations", $this->fields["use_supplier_informations"]);
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1' align='center'>";
-        echo "<td>" . __s("Color to be displayed when order due date is overtaken", "order") . "</td>";
-        echo "<td>";
-        echo "<input type='color' name='shoudbedelivered_color'
-               value='" . $this->fields['shoudbedelivered_color'] . "'>";
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1' align='center'>";
-        echo "<td>" . __s("Copy order documents when a new item is created", "order") . "</td>";
-        echo "<td>";
-        Dropdown::showYesNo("copy_documents", $this->fields["copy_documents"]);
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1' align='center'>";
-        echo "<td>" . __s("Default heading when adding a document to an order", "order") . "</td>";
-        echo "<td>";
-        DocumentCategory::Dropdown(['value' => $this->fields["documentcategories_id"]]);
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1' align='center'>";
-        echo "<td>" . __s("Author group", "order") . ' (' . __s("Default values") . ")</td>";
-        echo "<td>";
-        Group::Dropdown([
-            'value' => $this->fields["groups_id_author"],
-            'name'  => 'groups_id_author',
-        ]);
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1' align='center'>";
-        echo "<td>" . __s("Recipient group", "order") . ' (' . __s("Default values") . ")</td>";
-        echo "<td>";
-        Group::Dropdown([
-            'value' => $this->fields["groups_id_recipient"],
-            'name'  => 'groups_id_recipient',
-        ]);
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1' align='center'>";
-        echo "<td>" . __s("Recipient") . ' (' . __s("Default values") . ")</td>";
-        echo "<td>";
-        User::Dropdown([
-            'name'   => 'users_id_recipient',
-            'value'  => $this->fields["users_id_recipient"],
-            'right'  => 'all',
-            'entity' => 0,
-        ]);
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1' align='center'>";
-        echo "<td>" . __s("Hide inactive budgets", 'order') . "</td>";
-        echo "<td>";
-        Dropdown::showYesNo("hide_inactive_budgets", $this->fields["hide_inactive_budgets"]);
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1' align='center'>";
-        echo "<td>" . __s("Transmit budget change to linked assets", 'order') . "</td>";
-        echo "<td>";
-        Dropdown::showYesNo("transmit_budget_change", $this->fields["transmit_budget_change"]);
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1' align='center'>";
-        echo "<td>" . __s("Display account section on order form", 'order') . "</td>";
-        echo "<td>";
-        Dropdown::showYesNo("order_accountsection_display", $this->fields["order_accountsection_display"]);
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1' align='center'>";
-        echo "<td>" . __s("Set account section as mandatory on order form", 'order') . "</td>";
-        echo "<td>";
-        Dropdown::showYesNo("order_accountsection_mandatory", $this->fields["order_accountsection_mandatory"]);
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1' align='center'>";
-        echo "<td>" . __s("Use free references", 'order') . "</td>";
-        echo "<td>";
-        Dropdown::showYesNo("use_free_reference", $this->fields["use_free_reference"]);
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1' align='center'>";
-        echo "<td>" . __s("Rename documents added in order", 'order') . "</td>";
-        echo "<td>";
-        Dropdown::showYesNo("rename_documents", $this->fields["rename_documents"]);
-        echo "</td>";
-        echo "</tr>";
-
-        // Automatic actions
-        echo "<tr class='tab_bg_1' align='center'>";
-        echo "<th colspan='2'>" . __s("Automatic actions when delivery", "order") . "</th>";
-        echo "</tr>";
-
-        // ASSETS
-        echo "<tr class='tab_bg_1' align='center'>";
-        echo "<th colspan='2'>" . __s('Item') . "</th>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1' align='center'>";
-        echo "<td>" . __s("Display analytic nature on item form", 'order') . "</td>";
-        echo "<td>";
-        Dropdown::showYesNo("order_analyticnature_display", $this->fields["order_analyticnature_display"]);
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1' align='center'>";
-        echo "<td>" . __s("Set analytic nature as mandatory on item form", 'order') . "</td>";
-        echo "<td>";
-        Dropdown::showYesNo("order_analyticnature_mandatory", $this->fields["order_analyticnature_mandatory"]);
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1 center'>";
-        echo "<td>" . __s("Enable automatic generation", "order") . "</td>";
-        echo "<td>";
-        Dropdown::showFromArray(
-            'generate_assets',
-            [self::CONFIG_NEVER => __s('No'),
-                self::CONFIG_YES   => __s('Yes'),
-                self::CONFIG_ASK   => __s('Asked', 'order'),
-            ],
-            ['value' => $this->canGenerateAsset()],
-        );
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1' align='center'>";
-        echo "<td>" . __s("Default state", "order") . "</td>";
-        echo "<td>";
-        State::Dropdown([
-            'name'   => 'default_asset_states_id',
-            'value'  => $this->fields["default_asset_states_id"],
-            'entity' => $_SESSION["glpiactiveentities"],
-        ]);
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1' align='center'>";
-        echo "<td>" . __s("Add order location to item", "order") . "</td>";
-        echo "<td>";
-        Dropdown::showYesNo("add_location", $this->canAddLocation());
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1' align='center'>";
-        echo "<td>" . __s("Add billing details to item", "order") . "</td><td>";
-        Dropdown::showYesNo("add_bill_details", $this->canAddBillDetails());
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1' align='center'>";
-        echo "<td>" . __s("Add immobilization number to item", "order") . "</td><td>";
-        Dropdown::showYesNo("add_immobilization_number", $this->canAddImmobilizationNumber());
-        echo "</td>";
-        echo "</tr>";
-
-        if ($this->canGenerateAsset()) {
-            echo "<tr class='tab_bg_1' align='center'>";
-            echo "<td>" . __s("Default name", "order") . "</td>";
-            echo "<td>";
-            echo Html::input(
-                'generated_name',
-                [
-                    'value' => $this->fields['generated_name'],
-                ],
-            );
-            echo "</td>";
-            echo "</tr>";
-
-            echo "<tr class='tab_bg_1' align='center'>";
-            echo "<td>" . __s("Default serial number", "order") . "</td>";
-            echo "<td>";
-            echo Html::input(
-                'generated_serial',
-                [
-                    'value' => $this->fields['generated_serial'],
-                ],
-            );
-            echo "</td>";
-            echo "</tr>";
-
-            echo "<tr class='tab_bg_1' align='center'>";
-            echo "<td>" . __s("Default inventory number", "order") . "</td>";
-            echo "<td>";
-            echo Html::input(
-                'generated_otherserial',
-                [
-                    'value' => $this->fields['generated_otherserial'],
-                ],
-            );
-            echo "</td>";
-            echo "</tr>";
-
-            // TICKETS
-            echo "<tr class='tab_bg_1' align='center'>";
-            echo "<th colspan='2'>" . __s("Ticket") . "</th>";
-            echo "</tr>";
-
-            echo "<tr class='tab_bg_1' align='center'>";
-            echo "<td>" . TicketTemplate::getTypeName(1) . "</td>";
-            echo "<td>";
-            Dropdown::show('TicketTemplate', [
-                'name'  => 'tickettemplates_id_delivery',
-                'value' => $this->fields['tickettemplates_id_delivery'],
-            ]);
-            echo "</td>";
-            echo "</tr>";
+    public function getTabNameForItem(CommonGLPI $item, $withtemplate = 0)
+    {
+        if (!$item instanceof self) {
+            return '';
         }
 
-        /* Workflow */
-        echo "<tr class='tab_bg_1' align='center'>";
-        echo "<th colspan='2'>" . __s("Order lifecycle", "order") . "</th>";
-        echo "</tr>";
+        return [
+            1 => self::createTabEntry(__('General'), 0, null, 'ti ti-settings'),
+            2 => self::createTabEntry(__('Default values'), 0, null, 'ti ti-forms'),
+            3 => self::createTabEntry(__('Automatic actions when delivery', 'order'), 0, null, 'ti ti-truck-delivery'),
+            4 => self::createTabEntry(__('Order lifecycle', 'order'), 0, null, 'ti ti-arrows-exchange'),
+        ];
+    }
 
-        echo "<tr class='tab_bg_1' align='center'>";
-        echo "<td>" . __s("State before validation", "order") . "</td>";
-        echo "<td>";
-        PluginOrderOrderState::Dropdown([
-            'name'   => 'order_status_draft',
-            'value'  => $this->fields["order_status_draft"],
-        ]);
-        echo "</td>";
-        echo "</tr>";
 
-        echo "<tr class='tab_bg_1' align='center'>";
-        echo "<td>" . __s("Waiting for validation state", "order") . "</td>";
-        echo "<td>";
-        PluginOrderOrderState::Dropdown([
-            'name'   => 'order_status_waiting_approval',
-            'value'  => $this->fields["order_status_waiting_approval"],
-        ]);
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1' align='center'>";
-        echo "<td>" . __s("Validated order state", "order") . "</td>";
-        echo "<td>";
-        PluginOrderOrderState::Dropdown([
-            'name'   => 'order_status_approved',
-            'value'  => $this->fields["order_status_approved"],
-        ]);
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1' align='center'>";
-        echo "<td>" . __s("Order being delivered state", "order") . "</td>";
-        echo "<td>";
-        PluginOrderOrderState::Dropdown([
-            'name'   => 'order_status_partially_delivred',
-            'value'  => $this->fields["order_status_partially_delivred"],
-        ]);
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1' align='center'>";
-        echo "<td>" . __s("Order delivered state", "order") . "</td>";
-        echo "<td>";
-        PluginOrderOrderState::Dropdown([
-            'name'   => 'order_status_completly_delivered',
-            'value'  => $this->fields["order_status_completly_delivered"],
-        ]);
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1' align='center'>";
-        echo "<td>" . __s("Order paied state", "order") . "</td>";
-        echo "<td>";
-        PluginOrderOrderState::Dropdown([
-            'name'   => 'order_status_paid',
-            'value'  => $this->fields["order_status_paid"],
-        ]);
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1' align='center'>";
-        echo "<td>" . __s("Canceled order state", "order") . "</td>";
-        echo "<td>";
-        PluginOrderOrderState::Dropdown([
-            'name'   => 'order_status_canceled',
-            'value'  => $this->fields["order_status_canceled"],
-        ]);
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1' align='center'>";
-        echo "<td colspan='2' align='center'>";
-        echo "<input type='submit' name='update' value=\"" . _sx("button", "Post") . "\" class='submit' >";
-        echo"</td>";
-        echo "</tr>";
-
-        echo "</table>";
-        Html::closeForm();
-        echo "</div>";
+    public static function displayTabContentForItem(CommonGLPI $item, $tabnum = 1, $withtemplate = 0)
+    {
+        if ($item instanceof self) {
+            $item->showConfigTab((int) $tabnum);
+        }
 
         return true;
     }
 
+
+    /**
+     * The configuration, one form per tab (templates/config.html.twig)
+     */
+    public function showForm($ID, array $options = [])
+    {
+        $this->display(['id' => $ID]);
+
+        return true;
+    }
+
+
+    /**
+     * A tab of the configuration: its own form, which posts its fields only
+     *
+     * @param int $tabnum 1 general, 2 default values, 3 delivery, 4 order lifecycle
+     */
+    public function showConfigTab(int $tabnum): void
+    {
+        $this->getFromDB(1);
+
+        TemplateRenderer::getInstance()->display('@order/config.html.twig', [
+            'tab'                    => $tabnum,
+            'config'                 => $this->fields,
+            'form_path'              => self::getFormURL(),
+            'canedit'                => self::canCreate(),
+            'generate_assets_values' => [
+                self::CONFIG_NEVER => __('No'),
+                self::CONFIG_YES   => __('Yes'),
+                self::CONFIG_ASK   => __('Asked', 'order'),
+            ],
+            'can_generate_asset'     => (bool) $this->canGenerateAsset(),
+            'entities'               => $_SESSION['glpiactiveentities'] ?? 0,
+        ]);
+    }
 
     //----------------- Getters and setters -------------------//
 

@@ -1,0 +1,110 @@
+{#
+ # -------------------------------------------------------------------------
+ # Order plugin for GLPI
+ # -------------------------------------------------------------------------
+ #
+ # LICENSE
+ #
+ # This file is part of Order.
+ #
+ # Order is free software; you can redistribute it and/or modify
+ # it under the terms of the GNU General Public License as published by
+ # the Free Software Foundation; either version 3 of the License, or
+ # (at your option) any later version.
+ #
+ # Order is distributed in the hope that it will be useful,
+ # but WITHOUT ANY WARRANTY; without even the implied warranty of
+ # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ # GNU General Public License for more details.
+ #
+ # You should have received a copy of the GNU General Public License
+ # along with Order. If not, see <http://www.gnu.org/licenses/>.
+ # -------------------------------------------------------------------------
+ # @copyright Copyright (C) 2009-2023 by Order plugin team.
+ # @license   GPLv3 https://www.gnu.org/licenses/gpl-3.0.html
+ # @link      https://github.com/pluginsGLPI/order
+ # -------------------------------------------------------------------------
+ #}
+
+{#
+ # Tab "Orders" of a bill (PluginOrderBill::showOrdersItems()): the lines of its order by
+ # reference, folded; the selected lines are billed with the actions of the order lines
+ # (PluginOrderOrder_Item::dropdownBillItemsActions(), front/bill.form.php).
+ #
+ # Expected context:
+ #  - groups:    list of {rand, type, entity, reference, lines}, a line {id, reference, type,
+ #               model, bill, bill_state}, escaped HTML (PluginOrderBill::getOrderGroups())
+ #  - canedit:   the lines may be billed (order updatable, neither paid nor canceled)
+ #  - orders_id: the order
+ #  - form_url:  front/bill.form.php
+ #               and, for each group, its actions dropdown (actions), HTML of the core
+ #}
+
+{% if groups is empty %}
+    <div class="alert alert-info">{{ __('No item to take delivery of', 'order') }}</div>
+{% endif %}
+
+{% for group in groups %}
+    {% set form_id = 'bills_form' ~ group.rand %}
+    <div class="card mb-3">
+        <div class="card-header d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-sm btn-icon btn-ghost-secondary" data-bs-toggle="collapse"
+                    data-bs-target="#bill-group-{{ group.rand }}" aria-expanded="false" aria-controls="bill-group-{{ group.rand }}"
+                    title="{{ __('Show') }}" aria-label="{{ __('Show') }}">
+                <i class="ti ti-chevron-down" aria-hidden="true"></i>
+            </button>
+            <span class="fw-bold">{{ group.reference|raw }}</span>
+            <span class="text-secondary">{{ group.type|raw }} · {{ group.entity|raw }}</span>
+            <span class="badge bg-secondary-lt ms-auto">{{ group.lines|length }}</span>
+        </div>
+        <div class="collapse" id="bill-group-{{ group.rand }}">
+            <form method="post" name="{{ form_id }}" id="{{ form_id }}" action="{{ form_url }}">
+                <input type="hidden" name="plugin_order_orders_id" value="{{ orders_id }}">
+                <div class="table-responsive">
+                    <table class="table table-hover card-table mb-0">
+                        <thead>
+                            <tr>
+                                {% if canedit %}
+                                    <th class="w-1"></th>
+                                {% endif %}
+                                <th>{{ __('Reference') }}</th>
+                                <th>{{ __('Type') }}</th>
+                                <th>{{ __('Model') }}</th>
+                                <th>{{ __('Bill', 'order') }}</th>
+                                <th>{{ __('Bill status', 'order') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for line in group.lines %}
+                                <tr>
+                                    {% if canedit %}
+                                        <td class="w-1">
+                                            <input type="checkbox" class="form-check-input" name="item[{{ line.id }}]" value="1"
+                                                   aria-label="{{ _n('Item', 'Items', 1) }}">
+                                        </td>
+                                    {% endif %}
+                                    <td>{{ line.reference|raw }}</td>
+                                    <td>{{ line.type|raw }}</td>
+                                    <td>{{ line.model|raw }}</td>
+                                    <td>{{ line.bill|raw }}</td>
+                                    <td>{{ line.bill_state|raw }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% if canedit %}
+                    <div class="card-footer d-flex flex-wrap align-items-center gap-3">
+                        <span class="text-nowrap">
+                            <i class="ti ti-corner-left-up me-1" aria-hidden="true"></i>
+                            <a href="#" data-order-mark-checkboxes="{{ form_id }}">{{ __('Check all') }}</a>
+                            /
+                            <a href="#" data-order-unmark-checkboxes="{{ form_id }}">{{ __('Uncheck all') }}</a>
+                        </span>
+                        <span class="d-flex align-items-center gap-2">{{ group.actions|raw }}</span>
+                    </div>
+                {% endif %}
+            </form>
+        </div>
+    </div>
+{% endfor %}

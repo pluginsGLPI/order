@@ -28,6 +28,8 @@
  * -------------------------------------------------------------------------
  */
 
+use Glpi\Application\View\TemplateRenderer;
+
 Session::checkRight(PluginOrderBill::$rightname, READ);
 
 header("Content-Type: text/html; charset=UTF-8");
@@ -35,14 +37,19 @@ header("Content-Type: text/html; charset=UTF-8");
 Html::header_nocache();
 
 if (isset($_POST["action"])) {
+    $orders_id  = null;
+    $bills_html = null;
     if ($_POST["action"] === "bill") {
-        echo "&nbsp;";
-        echo Html::hidden('plugin_order_orders_id', ['value' => $_POST["plugin_order_orders_id"]]);
-        PluginOrderBill::Dropdown([
-            'condition' => ['plugin_order_orders_id' => $_POST['plugin_order_orders_id']],
+        $orders_id  = (int) $_POST["plugin_order_orders_id"];
+        $bills_html = PluginOrderBill::dropdown([
+            'condition' => ['plugin_order_orders_id' => $orders_id],
+            'display'   => false,
         ]);
     }
 
-    PluginOrderBillState::Dropdown(['comments' => true]);
-    echo "&nbsp;<input type='submit' name='action' class='submit' value='" . _sx('button', 'Post') . "'>";
+    TemplateRenderer::getInstance()->display('@order/bill_actions.html.twig', [
+        'orders_id'  => $orders_id,
+        'bills_html' => $bills_html,
+        'state_html' => PluginOrderBillState::dropdown(['comments' => true, 'display' => false]),
+    ]);
 }

@@ -1,0 +1,343 @@
+{#
+ # -------------------------------------------------------------------------
+ # Order plugin for GLPI
+ # -------------------------------------------------------------------------
+ #
+ # LICENSE
+ #
+ # This file is part of Order.
+ #
+ # Order is free software; you can redistribute it and/or modify
+ # it under the terms of the GNU General Public License as published by
+ # the Free Software Foundation; either version 3 of the License, or
+ # (at your option) any later version.
+ #
+ # Order is distributed in the hope that it will be useful,
+ # but WITHOUT ANY WARRANTY; without even the implied warranty of
+ # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ # GNU General Public License for more details.
+ #
+ # You should have received a copy of the GNU General Public License
+ # along with Order. If not, see <http://www.gnu.org/licenses/>.
+ # -------------------------------------------------------------------------
+ # @copyright Copyright (C) 2009-2023 by Order plugin team.
+ # @license   GPLv3 https://www.gnu.org/licenses/gpl-3.0.html
+ # @link      https://github.com/pluginsGLPI/order
+ # -------------------------------------------------------------------------
+ #}
+
+
+{#
+ # Order wizard (front/wizard.form.php?type=order, PluginOrderWizard::getOrderContext()): template
+ # and entity, supplier, information, lines, summary. The browser loads the data of the supplier
+ # and of the budget (ajax/wizard.php) and builds the lines (public/js/order_wizard.js); the order
+ # is created on the last step only.
+ #}
+
+{% import 'components/form/fields_macros.html.twig' as fields %}
+{% import '@order/wizard_macros.html.twig' as wizard %}
+
+{% set col3 = {is_horizontal: false, field_class: 'col-12 col-md-4'} %}
+{% set col2 = {is_horizontal: false, field_class: 'col-12 col-md-6'} %}
+
+{% if not is_configured %}
+    {{ include('@order/order_not_configured.html.twig', {config_url: config_url}, with_context = false) }}
+{% else %}
+    {{ wizard.open('order', __('New order', 'order'), __('The order is only created on the last step', 'order'),
+        'ti ti-wand', 'blue',
+        [__('Template and entity', 'order'), __('Supplier'), __('Information', 'order'), __('Order item', 'order'), __('Summary', 'order')],
+        _context) }}
+
+    {# 1. Template and entity #}
+    <section class="card-body border-top" data-wizard-step hidden>
+        <h3 class="mb-1">{{ __('Template and entity', 'order') }}</h3>
+        <p class="text-secondary">{{ __('Start from a blank order or from a template: its values fill the next steps.', 'order') }}</p>
+        <input type="hidden" name="templates_id" value="{{ values.templates_id }}">
+        <div class="row g-2 mb-3">
+            <div class="col-12 col-sm-6 col-lg-3">
+                <a href="{{ template_url }}0" class="card card-sm card-link h-100 {{ values.templates_id == 0 ? 'border-primary bg-primary-lt' : '' }}">
+                    <div class="card-body d-flex gap-2 align-items-start">
+                        <span class="avatar avatar-sm"><i class="ti ti-file" aria-hidden="true"></i></span>
+                        <div>
+                            <div class="fw-bold">{{ __('Blank order', 'order') }}</div>
+                            <div class="text-secondary small">{{ __('No value filled in', 'order') }}</div>
+                        </div>
+                    </div>
+                </a>
+            </div>
+            {% for template in templates %}
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <a href="{{ template_url }}{{ template.id }}" class="card card-sm card-link h-100 {{ values.templates_id == template.id ? 'border-primary bg-primary-lt' : '' }}">
+                        <div class="card-body d-flex gap-2 align-items-start">
+                            <span class="avatar avatar-sm"><i class="ti ti-template" aria-hidden="true"></i></span>
+                            <div>
+                                <div class="fw-bold">{{ template.name }}</div>
+                                {% if multi_entities %}
+                                    <div class="text-secondary small">{{ template.entity }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </a>
+                </div>
+            {% endfor %}
+        </div>
+        <div class="row">
+            {% if multi_entities %}
+                {{ fields.dropdownField('Entity', 'entities_id', values.entities_id, 'Entity'|itemtype_name(1), col2|merge({
+                    required: true,
+                    display_emptychoice: false,
+                    entity: session('glpiactiveentities'),
+                })) }}
+                {{ fields.dropdownYesNo('is_recursive', values.is_recursive, __('Child entities'), col2) }}
+            {% else %}
+                <input type="hidden" name="entities_id" value="{{ values.entities_id }}">
+                <input type="hidden" name="is_recursive" value="{{ values.is_recursive }}">
+            {% endif %}
+        </div>
+    </section>
+
+    {# 2. Supplier #}
+    <section class="card-body border-top" data-wizard-step data-wizard-required="suppliers_id" hidden>
+        <h3 class="mb-1">{{ __('Supplier') }}</h3>
+        <p class="text-secondary">{{ __('Only the references with a price at this supplier may be ordered on the lines step.', 'order') }}</p>
+        <div class="row">
+            {{ fields.dropdownField('Supplier', 'suppliers_id', values.suppliers_id, __('Supplier'), col2|merge({required: true})) }}
+            {% set contact_select %}
+                <select class="form-select" name="contacts_id" id="order_wizard_contacts" data-wizard-contacts data-value="{{ values.contacts_id }}">
+                    <option value="0">{{ constant('Dropdown::EMPTY_VALUE') }}</option>
+                </select>
+            {% endset %}
+            {{ fields.field('contacts_id', contact_select, __('Contact'), col2|merge({id: 'order_wizard_contacts'})) }}
+        </div>
+        <div class="card card-sm mt-2 d-none" data-wizard-supplier-info>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4 fw-normal text-secondary">{{ __('Products references', 'order') }}</dt>
+                    <dd class="col-sm-8 mb-1" data-wizard-supplier="references"></dd>
+                    <dt class="col-sm-4 fw-normal text-secondary" data-wizard-supplier-quality-label>{{ __('Supplier quality', 'order') }}</dt>
+                    <dd class="col-sm-8 mb-1" data-wizard-supplier="quality"></dd>
+                    <dt class="col-sm-4 fw-normal text-secondary">{{ __('Orders in progress', 'order') }}</dt>
+                    <dd class="col-sm-8 mb-0" data-wizard-supplier="orders"></dd>
+                </dl>
+            </div>
+        </div>
+        <template data-wizard-text="references">{{ __('%d reference(s) with a price at this supplier', 'order') }}</template>
+        <template data-wizard-text="quality">{{ __('%1$s / 5 (%2$d survey(s))', 'order') }}</template>
+        <template data-wizard-text="no_quality">{{ __('No survey yet', 'order') }}</template>
+        <template data-wizard-text="orders">{{ __('%1$d order(s) not delivered, %2$d late', 'order') }}</template>
+    </section>
+
+    {# 3. Information #}
+    <section class="card-body border-top" data-wizard-step data-wizard-required="num_order{{ account_displayed and account_mandatory ? ',plugin_order_accountsections_id' : '' }}" hidden>
+        <h3 class="mb-1">{{ __('Information', 'order') }}</h3>
+        <p class="text-secondary">{{ __('Values of the order. Those of the template are already filled in.', 'order') }}</p>
+        <div class="alert alert-warning d-none" role="alert" data-wizard-duplicate>
+            <i class="ti ti-alert-triangle me-1" aria-hidden="true"></i><span data-wizard-duplicate-message>{{ __('An order with the same number already exists', 'order') }}</span>
+            <a href="#" class="ms-1 d-none" target="_blank" data-wizard-duplicate-link>{{ __('Open the existing order', 'order') }}</a>
+        </div>
+
+        {{ fields.smallTitle(__('Identification', 'order'), 'ti ti-id') }}
+        <div class="row">
+            {{ fields.textField('name', values.name, __('Order name', 'order'), col3) }}
+            {{ fields.textField('num_order', values.num_order, __('Order number', 'order'), col3|merge({required: true})) }}
+            {{ fields.dropdownField('PluginOrderOrdertype', 'plugin_order_ordertypes_id', values.plugin_order_ordertypes_id, __('Type'), col3) }}
+            {{ fields.dateField('order_date', values.order_date, __('Date of order', 'order'), col3|merge({maybeempty: true, clearable: true})) }}
+            {{ fields.dateField('duedate', values.duedate, __('Estimated due date', 'order'), col3|merge({maybeempty: true, clearable: true})) }}
+        </div>
+
+        {{ fields.smallTitle(__('Cost'), 'ti ti-currency-euro') }}
+        <div class="row">
+            {{ fields.dropdownField('Budget', 'budgets_id', values.budgets_id, __('Budget'), col3|merge({condition: budget_condition})) }}
+            {{ fields.dropdownField('PluginOrderOrderPayment', 'plugin_order_orderpayments_id', values.plugin_order_orderpayments_id, __('Payment conditions', 'order'), col3) }}
+            {% if account_displayed %}
+                {{ fields.dropdownField('PluginOrderAccountsection', 'plugin_order_accountsections_id', values.plugin_order_accountsections_id, __('Account section', 'order'), col3|merge({required: account_mandatory})) }}
+            {% else %}
+                <input type="hidden" name="plugin_order_accountsections_id" value="{{ values.plugin_order_accountsections_id }}">
+            {% endif %}
+            {{ fields.numberField('global_discount', values.global_discount, __('Global discount to apply to items', 'order') ~ ' (%)', col3|merge({step: number_step, min: 0, max: 100})) }}
+            {{ fields.numberField('port_price', values.port_price, __('Postage', 'order'), col3|merge({step: number_step, min: 0})) }}
+            {{ fields.dropdownField('PluginOrderOrderTax', 'plugin_order_ordertaxes_id', values.plugin_order_ordertaxes_id, __('VAT', 'order') ~ ' ' ~ __('Postage', 'order'), col3) }}
+            {{ fields.numberField('ecotax_price', values.ecotax_price, __('Eco-responsibility fees (tax free)', 'order'), col3|merge({step: number_step, min: 0})) }}
+            {{ fields.dropdownField('PluginOrderOrderTax', 'plugin_order_ordertaxes_ecotax_id', values.plugin_order_ordertaxes_ecotax_id, __('VAT', 'order') ~ ' ' ~ __('Eco-responsibility fees', 'order'), col3) }}
+        </div>
+
+        {{ fields.smallTitle(__('Delivery and actors', 'order'), 'ti ti-truck-delivery') }}
+        <div class="row">
+            {{ fields.dropdownField('Location', 'locations_id', values.locations_id, __('Delivery location', 'order'), col3) }}
+            {{ fields.dropdownField('User', 'users_id', values.users_id, __('Author'), col3|merge({right: 'all'})) }}
+            {{ fields.dropdownField('Group', 'groups_id', values.groups_id, __('Author group', 'order'), col3) }}
+            {{ fields.dropdownField('User', 'users_id_delivery', values.users_id_delivery, __('Recipient'), col3|merge({right: 'all'})) }}
+            {{ fields.dropdownField('Group', 'groups_id_delivery', values.groups_id_delivery, __('Recipient group', 'order'), col3) }}
+            {{ fields.dropdownYesNo('is_helpdesk_visible', values.is_helpdesk_visible, __('Associable to a ticket'), col3) }}
+            {{ fields.textareaField('comment', values.comment, __('Comments'), {is_horizontal: false, full_width: true}) }}
+        </div>
+    </section>
+
+    {# 4. Lines #}
+    <section class="card-body border-top" data-wizard-step hidden
+             data-wizard-lines="{{ lines|json_encode }}"
+             data-wizard-taxes="{{ taxes|json_encode }}"
+             data-wizard-default-tax="{{ default_tax }}"
+             data-wizard-analytic-mandatory="{{ analytic_mandatory ? 1 : 0 }}">
+        <h3 class="mb-1">{{ __('Order item', 'order') }}</h3>
+        <p class="text-secondary">{{ __('Add the references of the supplier. The unit price comes from the catalog and may be changed.', 'order') }}</p>
+
+        <div class="row g-2 align-items-end bg-body-secondary rounded p-2 mx-0 mb-3" data-wizard-line-form>
+            <div class="col-12 col-md-2">
+                <label class="form-label" for="order_wizard_itemtype">{{ __('Type') }}</label>
+                <select class="form-select" id="order_wizard_itemtype" data-wizard-line="itemtype">
+                    <option value="">{{ constant('Dropdown::EMPTY_VALUE') }}</option>
+                    {% if use_free %}
+                        <option value="free">{{ __('Reference free', 'order') }}</option>
+                    {% endif %}
+                </select>
+            </div>
+            <div class="col-12 col-md-3">
+                <label class="form-label" for="order_wizard_reference">{{ __('Product reference', 'order') }}</label>
+                <select class="form-select" id="order_wizard_reference" data-wizard-line="reference">
+                    <option value="0">{{ constant('Dropdown::EMPTY_VALUE') }}</option>
+                </select>
+                <input type="text" class="form-control d-none" id="order_wizard_free_name" data-wizard-line="name" placeholder="{{ __('Product name', 'order') }}" aria-label="{{ __('Product name', 'order') }}">
+            </div>
+            <div class="col-6 col-md-1">
+                <label class="form-label" for="order_wizard_quantity">{{ __('Quantity', 'order') }}</label>
+                <input type="number" class="form-control" id="order_wizard_quantity" data-wizard-line="quantity" min="1" step="1" value="1">
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label" for="order_wizard_price">{{ __('Unit price tax free', 'order') }}</label>
+                <input type="number" class="form-control" id="order_wizard_price" data-wizard-line="price" min="0" step="{{ number_step }}" value="0">
+            </div>
+            <div class="col-6 col-md-1">
+                <label class="form-label" for="order_wizard_discount">{{ __('Discount (%)', 'order') }}</label>
+                <input type="number" class="form-control" id="order_wizard_discount" data-wizard-line="discount" min="0" max="100" step="{{ number_step }}" value="0">
+            </div>
+            <div class="col-6 col-md-1">
+                <label class="form-label" for="order_wizard_tax">{{ __('VAT', 'order') }}</label>
+                <select class="form-select" id="order_wizard_tax" data-wizard-line="taxes_id">
+                    {% for tax in taxes %}
+                        <option value="{{ tax.id }}" {{ tax.id == default_tax ? 'selected' : '' }}>{{ tax.name }} %</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% if analytic_displayed %}
+                <div class="col-12 col-md-1">
+                    <label class="form-label {{ analytic_mandatory ? 'required' : '' }}" for="order_wizard_analytic">{{ __('Analytic nature', 'order') }}</label>
+                    <select class="form-select" id="order_wizard_analytic" data-wizard-line="analytic_id">
+                        <option value="0">{{ constant('Dropdown::EMPTY_VALUE') }}</option>
+                        {% for analytic in analytics %}
+                            <option value="{{ analytic.id }}">{{ analytic.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            {% endif %}
+            <div class="col-12 col-md-1">
+                <button type="button" class="btn btn-primary w-100" data-wizard-line-add>
+                    <i class="ti ti-plus me-1" aria-hidden="true"></i>{{ __('Add') }}
+                </button>
+            </div>
+            <div class="col-12 text-danger small d-none" data-wizard-line-error></div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-vcenter card-table border">
+                <thead>
+                    <tr>
+                        <th>{{ __('Type') }}</th>
+                        <th>{{ __('Product reference', 'order') }}</th>
+                        <th class="text-end">{{ __('Quantity', 'order') }}</th>
+                        <th class="text-end">{{ __('Unit price tax free', 'order') }}</th>
+                        <th class="text-end">{{ __('Discount (%)', 'order') }}</th>
+                        <th class="text-end">{{ __('Price tax free', 'order') }}</th>
+                        <th class="text-end">{{ __('Price ATI', 'order') }}</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody data-wizard-lines-body>
+                    <tr data-wizard-lines-empty><td colspan="8" class="text-secondary text-center">{{ __('No line yet', 'order') }}</td></tr>
+                </tbody>
+                <tfoot>
+                    <tr class="fw-bold">
+                        <td colspan="5" class="text-end">{{ __('Total') }}</td>
+                        <td class="text-end" data-wizard-total="ht"></td>
+                        <td class="text-end" data-wizard-total="ati"></td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+
+        <div class="mt-3 d-none" data-wizard-budget>
+            <div class="d-flex justify-content-between small mb-1">
+                <span data-wizard-budget-name></span>
+                <span data-wizard-budget-text></span>
+            </div>
+            <div class="progress progress-separated">
+                <div class="progress-bar bg-secondary" role="progressbar" data-wizard-budget-used></div>
+                <div class="progress-bar bg-primary" role="progressbar" data-wizard-budget-order></div>
+            </div>
+            <div class="text-secondary small mt-1">{{ __('Grey: already used by the other orders. Colour: this order, red over the budget.', 'order') }}</div>
+        </div>
+        <template data-wizard-text="budget">{{ __('%1$s on %2$s available', 'order') }}</template>
+        <template data-wizard-text="line_reference">{{ __('Choose a product reference', 'order') }}</template>
+        <template data-wizard-text="line_name">{{ __('Cannot create reference without a name', 'order') }}</template>
+        <template data-wizard-text="line_quantity">{{ __('The quantity and the price of each line must be positive', 'order') }}</template>
+        <template data-wizard-text="line_discount">{{ __('The discount pourcentage must be between 0 and 100', 'order') }}</template>
+        <template data-wizard-text="line_analytic">{{ __('An analytic nature is mandatory !', 'order') }}</template>
+        <template data-wizard-text="remove">{{ __('Remove') }}</template>
+        <template data-wizard-text="free">{{ __('Reference free', 'order') }}</template>
+    </section>
+
+    {# 5. Summary #}
+    <section class="card-body border-top" data-wizard-step data-wizard-summary hidden>
+        <h3 class="mb-1">{{ __('Summary', 'order') }}</h3>
+        <p class="text-secondary">{{ __('Check before creating the order. It is created as a draft.', 'order') }}</p>
+        <div class="row g-3">
+            {# Only the fields shown by the form: a hidden one would show its id #}
+            {{ wizard.recapBox(__('Order', 'order'), 'ti ti-id', 2, {
+                name: __('Order name', 'order'),
+                num_order: __('Order number', 'order'),
+            }|merge(multi_entities ? {entities_id: 'Entity'|itemtype_name(1)} : {})|merge({
+                order_date: __('Date of order', 'order'),
+                duedate: __('Estimated due date', 'order'),
+            })) }}
+            {{ wizard.recapBox(__('Supplier and budget', 'order'), 'ti ti-building-store', 1, {
+                suppliers_id: __('Supplier'),
+                contacts_id: __('Contact'),
+                budgets_id: __('Budget'),
+            }|merge(account_displayed ? {plugin_order_accountsections_id: __('Account section', 'order')} : {})|merge({
+                locations_id: __('Delivery location', 'order'),
+            })) }}
+            <div class="col-12">
+                <div class="card card-sm">
+                    <div class="card-header">
+                        <h4 class="card-title"><i class="ti ti-shopping-cart me-2" aria-hidden="true"></i><span data-wizard-lines-summary></span></h4>
+                        <div class="card-actions"><a href="#" class="small" data-wizard-goto="3">{{ __('Edit') }}</a></div>
+                    </div>
+                    <div class="card-body">
+                        <dl class="row mb-0">
+                            <dt class="col-5 col-lg-3 fw-normal text-secondary">{{ __('Price tax free', 'order') }}</dt>
+                            <dd class="col-7 col-lg-9 mb-1" data-wizard-total="ht"></dd>
+                            <dt class="col-5 col-lg-3 fw-normal text-secondary">{{ __('Price ATI', 'order') }}</dt>
+                            <dd class="col-7 col-lg-9 mb-0 fw-bold" data-wizard-total="ati"></dd>
+                        </dl>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <template data-wizard-text="lines_summary">{{ __('%1$d line(s), %2$d item(s)', 'order') }}</template>
+        <div class="mt-3 d-flex flex-column gap-2">
+            {% if use_validation %}
+                <label class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" name="ask_validation" value="1">
+                    <span class="form-check-label">{{ __('Ask for the validation once created', 'order') }}</span>
+                </label>
+            {% endif %}
+            <label class="form-check form-switch mb-0">
+                <input class="form-check-input" type="checkbox" name="save_template" value="1">
+                <span class="form-check-label">{{ __('Also save as a template', 'order') }}</span>
+            </label>
+        </div>
+    </section>
+
+    {{ wizard.close(__('Create the order', 'order')) }}
+{% endif %}
