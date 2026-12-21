@@ -56,8 +56,8 @@ class PluginOrderMenu extends CommonGLPI
             if (PluginOrderOrder::canCreate()) {
                 $menu['options']['order']['links'] = [
                     'search' => PluginOrderOrder::getSearchURL(false),
-                    // Choice of the template: the list of the core, with the header of the plugin
-                    'add'    => '/plugins/order/front/order.templates.php?add=1',
+                    // Order wizard (front/wizard.form.php), which offers the templates as well
+                    'add'    => self::getWizardPath('order'),
                 ];
             }
 
@@ -81,7 +81,7 @@ class PluginOrderMenu extends CommonGLPI
                 'icon'  => PluginOrderBill::getIcon(),
             ];
             if (PluginOrderBill::canCreate()) {
-                $menu['options']['bill']['links']['add'] = PluginOrderBill::getFormURL(false);
+                $menu['options']['bill']['links']['add'] = self::getWizardPath('bill');
             }
 
             if (PluginOrderConfig::canView()) {
@@ -102,7 +102,7 @@ class PluginOrderMenu extends CommonGLPI
                 'icon'  => PluginOrderReference::getIcon(),
             ];
             if (PluginOrderReference::canCreate()) {
-                $menu['options']['references']['links']['add'] = PluginOrderReference::getFormURL(false);
+                $menu['options']['references']['links']['add'] = self::getWizardPath('reference');
             }
 
             if (PluginOrderConfig::canView()) {
@@ -114,6 +114,15 @@ class PluginOrderMenu extends CommonGLPI
         }
 
         return $menu;
+    }
+
+
+    /**
+     * Path of a wizard (front/wizard.form.php), relative to the root of GLPI as the menu links
+     */
+    private static function getWizardPath(string $type): string
+    {
+        return '/plugins/order/front/wizard.form.php?type=' . $type;
     }
 
 

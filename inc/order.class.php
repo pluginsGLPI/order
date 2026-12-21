@@ -143,6 +143,55 @@ class PluginOrderOrder extends CommonDBTM
     }
 
 
+    /**
+     * Templates offered by the order wizard: those of the active
+     * entities, with their links and whether they may be updated or deleted
+     *
+     * @return list<array{id: int, name: string, entity: string, url_add: string, url_edit: string, can_edit: bool, can_delete: bool}>
+     */
+    public static function getTemplateChoices(): array
+    {
+        /** @var DBmysql $DB */
+        global $DB;
+
+        $target   = self::getFormURL();
+        $order    = new self();
+        $entities = [];
+        $choices  = [];
+        foreach (
+            $DB->request([
+                'FROM'  => self::getTable(),
+                'WHERE' => ['is_template' => 1] + getEntitiesRestrictCriteria(
+                    self::getTable(),
+                    'entities_id',
+                    $_SESSION['glpiactiveentities'],
+                    $order->maybeRecursive(),
+                ),
+                'ORDER' => ['template_name'],
+            ]) as $data
+        ) {
+            $id   = (int) $data['id'];
+            $name = (string) $data['template_name'];
+            if ($_SESSION['glpiis_ids_visible'] || $name === '') {
+                $name = sprintf(__('%1$s (%2$s)'), $name, $id);
+            }
+
+            $entities[$data['entities_id']] ??= Dropdown::getDropdownName('glpi_entities', $data['entities_id']);
+            $choices[] = [
+                'id'         => $id,
+                'name'       => $name,
+                'entity'     => (string) $entities[$data['entities_id']],
+                'url_add'    => $target . '?id=' . $id . '&withtemplate=2',
+                'url_edit'   => $target . '?id=' . $id . '&withtemplate=1',
+                'can_edit'   => self::canCreate(),
+                'can_delete' => self::canPurge() && $order->can($id, PURGE),
+            ];
+        }
+
+        return $choices;
+    }
+
+
     public function isDraft()
     {
         $config = PluginOrderConfig::getConfig();

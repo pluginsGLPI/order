@@ -1,0 +1,214 @@
+{#
+ # -------------------------------------------------------------------------
+ # Order plugin for GLPI
+ # -------------------------------------------------------------------------
+ #
+ # LICENSE
+ #
+ # This file is part of Order.
+ #
+ # Order is free software; you can redistribute it and/or modify
+ # it under the terms of the GNU General Public License as published by
+ # the Free Software Foundation; either version 3 of the License, or
+ # (at your option) any later version.
+ #
+ # Order is distributed in the hope that it will be useful,
+ # but WITHOUT ANY WARRANTY; without even the implied warranty of
+ # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ # GNU General Public License for more details.
+ #
+ # You should have received a copy of the GNU General Public License
+ # along with Order. If not, see <http://www.gnu.org/licenses/>.
+ # -------------------------------------------------------------------------
+ # @copyright Copyright (C) 2009-2023 by Order plugin team.
+ # @license   GPLv3 https://www.gnu.org/licenses/gpl-3.0.html
+ # @link      https://github.com/pluginsGLPI/order
+ # -------------------------------------------------------------------------
+ #}
+
+
+{#
+ # Product reference wizard (front/wizard.form.php?type=reference,
+ # PluginOrderWizard::getReferenceContext()): type of item, identification, suppliers and prices,
+ # summary. The browser loads the types, models and templates of the type of item and checks the
+ # name (ajax/wizard.php); the reference is created on the last step only.
+ #}
+
+{% import 'components/form/fields_macros.html.twig' as fields %}
+{% import '@order/wizard_macros.html.twig' as wizard %}
+
+{% set col2 = {is_horizontal: false, field_class: 'col-12 col-md-6'} %}
+
+{{ wizard.open('reference', __('New product reference', 'order'), __('The reference is only created on the last step', 'order'),
+    'ti ti-book', 'green',
+    [__('Item type'), __('Identification', 'order'), __('Suppliers and prices', 'order'), __('Summary', 'order')],
+    _context) }}
+
+{# 1. Type of item #}
+<section class="card-body border-top" data-wizard-step data-wizard-required="itemtype" hidden>
+    <h3 class="mb-1">{{ __('Item type') }}</h3>
+    <p class="text-secondary">{{ __('The type gives the lists of types, models and templates of the next step, and the asset created on delivery.', 'order') }}</p>
+    <div class="form-selectgroup form-selectgroup-boxes order-wizard-choices">
+        {% for type in itemtypes %}
+            <label class="form-selectgroup-item m-0">
+                <input type="radio" name="itemtype" value="{{ type.itemtype }}" class="form-selectgroup-input" data-wizard-type-name="{{ type.name }}"
+                       {{ values.itemtype == type.itemtype ? 'checked' : '' }}>
+                <span class="form-selectgroup-label d-flex align-items-center gap-2 p-2 text-start h-100">
+                    <span class="avatar avatar-sm"><i class="{{ type.icon }}" aria-hidden="true"></i></span>
+                    <span>
+                        <span class="fw-bold d-block">{{ type.name }}</span>
+                        <span class="text-secondary small">{{ _n('%d reference', '%d references', type.count, 'order')|format(type.count) }}</span>
+                    </span>
+                </span>
+            </label>
+        {% endfor %}
+    </div>
+
+    <div class="card mt-3 d-none" data-wizard-existing>
+        <div class="card-header d-flex align-items-center gap-2">
+            <i class="ti ti-list-search" aria-hidden="true"></i>
+            <h4 class="card-title mb-0" data-wizard-existing-title></h4>
+            <a class="ms-auto" href="#" target="_blank" data-wizard-existing-all>{{ __('See all', 'order') }}</a>
+        </div>
+        <p class="card-body text-secondary mb-0 d-none" data-wizard-existing-empty>{{ __('No reference of this type yet', 'order') }}</p>
+        <div class="table-responsive">
+            <table class="table table-vcenter card-table">
+                <thead>
+                    <tr>
+                        <th>{{ __('Name') }}</th>
+                        <th>{{ _n('Model', 'Models', 1) }}</th>
+                        <th class="text-end">{{ _n('Supplier', 'Suppliers', get_plural_number()) }}</th>
+                        <th>{{ __('Status') }}</th>
+                    </tr>
+                </thead>
+                <tbody data-wizard-existing-body></tbody>
+            </table>
+        </div>
+        <template data-wizard-text="existing_title">{{ __('Existing references: %d', 'order') }}</template>
+        <template data-wizard-text="active">{{ __('Active') }}</template>
+        <template data-wizard-text="inactive">{{ __('Inactive') }}</template>
+    </div>
+</section>
+
+{# 2. Identification #}
+<section class="card-body border-top" data-wizard-step data-wizard-required="name" hidden
+         data-wizard-specs="{{ {types_id: values.types_id, models_id: values.models_id, templates_id: values.templates_id}|json_encode }}">
+    <h3 class="mb-1">{{ __('Identification', 'order') }}</h3>
+    <p class="text-secondary" data-wizard-type-label></p>
+    <div class="alert alert-warning d-none" role="alert" data-wizard-duplicate>
+        <i class="ti ti-alert-triangle me-1" aria-hidden="true"></i><span data-wizard-duplicate-message>{{ __('A reference with the same name still exists', 'order') }}</span>
+        <a href="#" class="ms-1 d-none" target="_blank" data-wizard-duplicate-link>{{ __('Open the existing reference', 'order') }}</a>
+    </div>
+    <div class="row">
+        {{ fields.textField('name', values.name, __('Name'), col2|merge({required: true})) }}
+        {{ fields.dropdownField('Manufacturer', 'manufacturers_id', values.manufacturers_id, 'Manufacturer'|itemtype_name(1), col2) }}
+        {{ fields.textField('manufacturers_reference', values.manufacturers_reference, __('Manufacturer reference', 'order'), col2) }}
+        {{ fields.numberField('ecotax_price', values.ecotax_price, __('Eco-responsibility fees', 'order'), col2|merge({step: number_step, min: 0})) }}
+        {# Type and model: the dropdowns of GLPI of every type of item, only those of the chosen one
+         # are shown and sent #}
+        {% for type in itemtypes %}
+            {% for field, dropdown in type.specs %}
+                <div class="col-12 col-md-6 d-none" data-wizard-spec-for="{{ type.itemtype }}">
+                    {{ fields.dropdownField(dropdown, field, values.itemtype == type.itemtype ? values[field] : 0,
+                        field == 'types_id' ? __('Type') : _n('Model', 'Models', 1),
+                        {is_horizontal: false, field_class: 'col-12'}) }}
+                </div>
+            {% endfor %}
+        {% endfor %}
+        {# Templates of assets are not offered by the dropdowns of GLPI: loaded for the entity #}
+        {% set select %}
+            <select class="form-select" name="templates_id" id="order_wizard_templates_id" data-wizard-spec="templates_id">
+                <option value="0">{{ constant('Dropdown::EMPTY_VALUE') }}</option>
+            </select>
+        {% endset %}
+        <div class="col-12 col-md-6 d-none" data-wizard-spec-field="templates_id">
+            {{ fields.field('templates_id', select, __('Template name'), {is_horizontal: false, field_class: 'col-12', id: 'order_wizard_templates_id'}) }}
+        </div>
+        {% if multi_entities %}
+            {{ fields.dropdownField('Entity', 'entities_id', values.entities_id, 'Entity'|itemtype_name(1), col2|merge({
+                required: true,
+                display_emptychoice: false,
+                entity: session('glpiactiveentities'),
+            })) }}
+            {{ fields.dropdownYesNo('is_recursive', values.is_recursive, __('Child entities'), col2) }}
+        {% else %}
+            <input type="hidden" name="entities_id" value="{{ values.entities_id }}">
+            <input type="hidden" name="is_recursive" value="{{ values.is_recursive }}">
+        {% endif %}
+        {{ fields.dropdownYesNo('is_active', values.is_active, __('Active'), col2) }}
+        {{ fields.textareaField('comment', values.comment, __('Comments'), {is_horizontal: false, full_width: true}) }}
+    </div>
+</section>
+
+{# 3. Suppliers and prices #}
+<section class="card-body border-top" data-wizard-step hidden data-wizard-suppliers="{{ suppliers|json_encode }}">
+    <h3 class="mb-1">{{ __('Suppliers and prices', 'order') }}</h3>
+    <p class="text-secondary">{{ __('A reference without supplier may not be ordered. Suppliers may also be added later on the reference.', 'order') }}</p>
+    <div class="row g-2 align-items-end bg-body-secondary rounded p-2 mx-0 mb-3">
+        <div class="col-12 col-md-5">
+            {{ fields.dropdownField('Supplier', '_supplier', 0, __('Supplier'), {is_horizontal: false, field_class: 'col-12', mb: 'mb-0'}) }}
+        </div>
+        <div class="col-12 col-md-3">
+            <label class="form-label" for="order_wizard_supplier_code">{{ __('Reference of supplier', 'order') }}</label>
+            <input type="text" class="form-control" id="order_wizard_supplier_code" data-wizard-supplier-line="code">
+        </div>
+        <div class="col-12 col-md-2">
+            <label class="form-label" for="order_wizard_supplier_price">{{ __('Unit price tax free', 'order') }}</label>
+            <input type="number" class="form-control" id="order_wizard_supplier_price" data-wizard-supplier-line="price" min="0" step="{{ number_step }}" value="0">
+        </div>
+        <div class="col-12 col-md-2">
+            <button type="button" class="btn btn-primary w-100" data-wizard-supplier-add>
+                <i class="ti ti-plus me-1" aria-hidden="true"></i>{{ __('Add') }}
+            </button>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-vcenter card-table border">
+            <thead>
+                <tr>
+                    <th>{{ __('Supplier') }}</th>
+                    <th>{{ __('Reference of supplier', 'order') }}</th>
+                    <th class="text-end">{{ __('Unit price tax free', 'order') }}</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody data-wizard-suppliers-body>
+                <tr data-wizard-suppliers-empty><td colspan="4" class="text-secondary text-center">{{ __('No supplier yet', 'order') }}</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <template data-wizard-text="remove">{{ __('Remove') }}</template>
+    <template data-wizard-text="suppliers_summary">{{ __('%d supplier(s)', 'order') }}</template>
+</section>
+
+{# 4. Summary #}
+<section class="card-body border-top" data-wizard-step data-wizard-summary hidden>
+    <h3 class="mb-1">{{ __('Summary', 'order') }}</h3>
+    <p class="text-secondary">{{ __('Check before creating the reference.', 'order') }}</p>
+    <div class="row g-3">
+        {{ wizard.recapBox(__('Product reference', 'order'), 'ti ti-id', 1, {
+            itemtype: __('Item type'),
+            name: __('Name'),
+            manufacturers_id: 'Manufacturer'|itemtype_name(1),
+            manufacturers_reference: __('Manufacturer reference', 'order'),
+            types_id: __('Type'),
+            models_id: __('Model'),
+            templates_id: __('Template name'),
+        }|merge(multi_entities ? {entities_id: 'Entity'|itemtype_name(1)} : {})) }}
+        <div class="col-12 col-lg-6">
+            <div class="card card-sm h-100">
+                <div class="card-header">
+                    <h4 class="card-title"><i class="ti ti-building-store me-2" aria-hidden="true"></i><span data-wizard-suppliers-summary></span></h4>
+                    <div class="card-actions"><a href="#" class="small" data-wizard-goto="2">{{ __('Edit') }}</a></div>
+                </div>
+                <div class="card-body"><dl class="row mb-0" data-wizard-suppliers-recap></dl></div>
+            </div>
+        </div>
+    </div>
+    <label class="form-check form-switch mt-3 mb-0">
+        <input class="form-check-input" type="checkbox" name="again" value="1" {{ again ? 'checked' : '' }}>
+        <span class="form-check-label">{{ __('Create another reference afterwards', 'order') }}</span>
+    </label>
+</section>
+
+{{ wizard.close(__('Create the reference', 'order')) }}

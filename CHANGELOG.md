@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 ### Added
 
 - Colored cards for orders, product references and bills on the plugin home page
+- Plugin home page with state badges and to-do lists: orders to receive, delivered items to create or link, late orders, references without supplier, delivered items not billed, unpaid bills
+- Step-by-step wizards to create an order (template, supplier, information, lines, summary), a product reference (type with its existing references, specifications, suppliers) and a bill (supplier, order, billed items)
+- The "+" button of the orders, references and bills lists opens the matching wizard
 
 ### Changed
 
@@ -20,7 +23,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - The lines of a delivered reference fold under its summary, and its bulk delivery form opens in place instead of being loaded by Ajax
 - The "Bills" tab of an order lists its lines with the same folded groups as the "Orders" tab of a bill
 - The "Orders" tab of a document category shows the order icon, and the other item types and their types have an icon
-- Adding an order opens the template choice of GLPI, and the order templates list, with the header and menu of the plugin; a template may be renamed from its form
+- The order templates list keeps the header and menu of the plugin, and a template may be renamed from its form
 - Remove the unused "generation", "createLink" and "deleteLink" actions of ajax/linkactions.php
 - Remove unused methods PluginOrderOrder::displayAlertOverBudget(), PluginOrderReference::dropdownAllItems(), PluginOrderBill::queryRef() and PluginOrderBill::showOrder()
 
