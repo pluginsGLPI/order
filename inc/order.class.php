@@ -1194,7 +1194,8 @@ class PluginOrderOrder extends CommonDBTM
                     ],
                 ],
                 'WHERE' => [
-                    's.suppliers_id' => $this->fields['suppliers_id'],
+                    // A new order has no supplier yet: an integer, not an empty string, for the query
+                    's.suppliers_id' => (int) $this->fields['suppliers_id'],
                 ],
                 'ORDER' => 'c.name',
             ];
@@ -1815,7 +1816,12 @@ class PluginOrderOrder extends CommonDBTM
         $extensionPattern = '/\.(' . implode('|', array_map(fn($ext) => preg_quote((string) $ext, '/'), PLUGIN_ORDER_SIGNATURE_EXTENSION)) . ')$/';
         if (
             !empty($signature)
-            && (preg_match('/[\\\\\/]/', $signature) !== 0 || preg_match($extensionPattern, $signature) === 0)
+            && (
+                preg_match('/[\\\\\/]/', $signature) !== 0
+                || preg_match($extensionPattern, $signature) === 0
+                // A user does not sign with the signature of another user
+                || !PluginOrderPreference::isUsableSignature($signature)
+            )
         ) {
             throw new RuntimeException("Invalid signature file name");
         }
@@ -2129,24 +2135,24 @@ class PluginOrderOrder extends CommonDBTM
         global $DB;
 
         $table = self::getTable();
+        // Visible orders of the budget
         $criteria = [
             'FROM' => $table,
             'WHERE' => [
-                'budgets_id' => $budgets_id,
+                'budgets_id'  => $budgets_id,
                 'is_template' => 0,
-            ],
-            'ORDER' => ['entities_id', 'name'],
+            ] + getEntitiesRestrictCriteria($table, '', '', true),
         ];
-        $result = $DB->request($criteria);
 
         echo "<div class='center'>";
-        if (($nb = count($result)) !== 0) {
-            $start       = $_REQUEST["start"] ?? 0;
-            // For pagination, we need to create a limited query
-            $criteria_limited = $criteria;
-            $criteria_limited['START'] = (int) $start;
-            $criteria_limited['LIMIT'] = (int) $_SESSION['glpilist_limit'];
-            $result_limited = $DB->request($criteria_limited);
+        $nb = countElementsInTable($table, $criteria['WHERE']);
+        if ($nb > 0) {
+            $start = (int) ($_REQUEST["start"] ?? 0);
+            $orders = iterator_to_array($DB->request($criteria + [
+                'ORDER' => ['entities_id', 'name'],
+                'START' => $start,
+                'LIMIT' => (int) $_SESSION['glpilist_limit'],
+            ]), false);
 
             Html::printAjaxPager(__s("Linked orders", "order"), $start, $nb);
 
@@ -2159,8 +2165,6 @@ class PluginOrderOrder extends CommonDBTM
             echo "<th>" . __s("Price tax free", "order") . "</th>";
             echo "<th>" . __s("Price ATI", "order") . "</th>";
             echo "</tr>";
-
-            $orders = iterator_to_array($result_limited, false);
 
             // Prices of the displayed orders, in one query
             $all_prices = [];
@@ -2183,12 +2187,13 @@ class PluginOrderOrder extends CommonDBTM
             }
 
             $PluginOrderOrder_Item = new PluginOrderOrder_Item();
+            $order        = new self();
+            $link         = Toolbox::getItemTypeFormURL(self::class);
             $tax_rates    = [];
             $state_names  = [];
             $entity_names = [];
-            $total = 0;
             foreach ($orders as $data) {
-                $prices = $all_prices[$data["id"]] ?? ['priceTTC' => null, 'priceHT' => null];
+                $prices = $all_prices[$data["id"]] ?? ['priceTTC' => 0, 'priceHT' => 0];
 
                 if (!isset($tax_rates[$data["plugin_order_ordertaxes_id"]])) {
                     $tax = new PluginOrderOrderTax();
@@ -2201,17 +2206,19 @@ class PluginOrderOrder extends CommonDBTM
                     $tax_rates[$data["plugin_order_ordertaxes_id"]],
                 );
 
-                //if state is cancel do not decremente total already use
-                if ($data['plugin_order_orderstates_id'] !== PluginOrderOrderState::CANCELED) {
-                    $total += $prices["priceHT"];
-                }
-
-                $link   = Toolbox::getItemTypeFormURL(self::class);
-
                 echo "<tr class='tab_bg_1' align='center'>";
                 echo "<td>";
-                echo '<a href="' . $link . "?unlink_order=unlink_order&id=" . $data["id"] . '">'
-                 . __s("Unlink", "order") . "</a>";
+                // Unlinking updates the order: a POST request, offered only when the order may be updated
+                if ($order->can($data['id'], UPDATE)) {
+                    Html::showSimpleForm(
+                        $link,
+                        'unlink_order',
+                        __("Unlink", "order"),
+                        ['id' => (int) $data['id']],
+                        '',
+                        "class='btn btn-sm btn-outline-secondary'",
+                    );
+                }
                 echo "</td>";
                 echo "<td>";
 
@@ -2235,11 +2242,11 @@ class PluginOrderOrder extends CommonDBTM
                 echo "</td>";
 
                 echo "<td>";
-                echo Html::formatNumber($prices["priceHT"]);
+                echo Html::formatNumber((float) $prices["priceHT"]);
                 echo "</td>";
 
                 echo "<td>";
-                echo Html::formatNumber($prices["priceTTC"] + $postagewithTVA);
+                echo Html::formatNumber((float) $prices["priceTTC"] + $postagewithTVA);
                 echo "</td>";
 
                 echo "</tr>";
@@ -2251,14 +2258,44 @@ class PluginOrderOrder extends CommonDBTM
             echo "<table class='tab_cadre' width='15%'>";
             echo "<tr class='tab_bg_2'><td>" . __s("Budget already used") . ": </td>";
             echo "<td>";
-            echo Html::formatNumber($total) . "</td>";
+            echo Html::formatNumber(self::getBudgetUsed((int) $budgets_id)) . "</td>";
             echo "</tr>";
             echo "</table></div>";
         } else {
             echo "<table class='tab_cadre_fixe'>";
             echo "<tr><td class='center'>" . __s("No item to display") . "</td></tr>";
-            echo "</table>";
+            echo "</table></div>";
         }
+    }
+
+
+    /**
+     * Budget already used: the tax free price of all the orders of the budget, but the canceled ones
+     */
+    public static function getBudgetUsed(int $budgets_id): float
+    {
+        /** @var DBmysql $DB */
+        global $DB;
+
+        $used = $DB->request([
+            'SELECT'     => ['SUM' => 'items.price_discounted AS total'],
+            'FROM'       => PluginOrderOrder_Item::getTable() . ' AS items',
+            'INNER JOIN' => [
+                self::getTable() . ' AS orders' => [
+                    'ON' => [
+                        'orders' => 'id',
+                        'items'  => 'plugin_order_orders_id',
+                    ],
+                ],
+            ],
+            'WHERE' => [
+                'orders.budgets_id'  => $budgets_id,
+                'orders.is_template' => 0,
+                ['NOT' => ['orders.plugin_order_orderstates_id' => PluginOrderOrderState::CANCELED]],
+            ],
+        ])->current();
+
+        return (float) ($used['total'] ?? 0);
     }
 
 

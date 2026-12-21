@@ -132,34 +132,54 @@ class PluginOrderSurveySupplier extends CommonDBChild
     }
 
 
+    /**
+     * Average mark of a supplier for a question of the survey, on the orders of the active
+     * entities
+     *
+     * @param string $field answer1 to answer5
+     */
     public function getNotation($suppliers_id, $field)
     {
         /** @var DBmysql $DB */
         global $DB;
 
-        $table = self::getTable();
-        $criteria = [
-            'SELECT' => [
-                sprintf('SUM(survey.%s) AS total', $field),
-                "COUNT(survey.id) AS nb",
-            ],
-            'FROM' => ["glpi_plugin_order_orders AS orders", $table . ' AS survey'],
-            'WHERE' => [
-                'survey.suppliers_id' => 'orders.suppliers_id',
-                'survey.plugin_order_orders_id' => 'orders.id',
-                'orders.suppliers_id' => $suppliers_id,
-            ] + getEntitiesRestrictCriteria('orders', 'entities_id', '', true),
-        ];
-        $iterator = $DB->request($criteria);
-
-        if (count($iterator) > 0) {
-            $result = $iterator->current();
-            return $result["total"] / $result["nb"];
+        if (!in_array($field, ['answer1', 'answer2', 'answer3', 'answer4', 'answer5'], true)) {
+            return 0;
         }
 
-        return 0;
+        $result = $DB->request([
+            'SELECT'     => [
+                'SUM'   => 'survey.' . $field . ' AS total',
+                'COUNT' => 'survey.id AS nb',
+            ],
+            'FROM'       => self::getTable() . ' AS survey',
+            'INNER JOIN' => self::getOrderJoin(),
+            'WHERE'      => [
+                'orders.suppliers_id' => $suppliers_id,
+            ] + getEntitiesRestrictCriteria('orders', 'entities_id', '', true),
+        ])->current();
+
+        return !empty($result['nb']) ? $result['total'] / $result['nb'] : 0;
     }
 
+
+    /**
+     * The orders of the surveys, of the same supplier
+     *
+     * @return array<string, mixed> INNER JOIN criteria
+     */
+    private static function getOrderJoin(): array
+    {
+        return [
+            PluginOrderOrder::getTable() . ' AS orders' => [
+                'ON' => [
+                    'survey' => 'plugin_order_orders_id',
+                    'orders' => 'id',
+                    ['AND' => ['survey.suppliers_id' => new QueryExpression(DBmysql::quoteName('orders.suppliers_id'))]],
+                ],
+            ],
+        ];
+    }
 
     public static function showGlobalNotation($suppliers_id)
     {
@@ -181,13 +201,9 @@ class PluginOrderSurveySupplier extends CommonDBChild
                 'orders.name',
                 'survey.comment',
             ],
-            'FROM' => [
-                'glpi_plugin_order_orders AS orders',
-                $survey_table . ' AS survey',
-            ],
-            'WHERE' => [
-                'survey.suppliers_id' => 'orders.suppliers_id',
-                'survey.plugin_order_orders_id' => 'orders.id',
+            'FROM'       => $survey_table . ' AS survey',
+            'INNER JOIN' => self::getOrderJoin(),
+            'WHERE'      => [
                 'orders.suppliers_id' => $suppliers_id,
             ] + getEntitiesRestrictCriteria('orders', 'entities_id', '', true),
             'GROUPBY' => 'survey.id',
@@ -222,10 +238,10 @@ class PluginOrderSurveySupplier extends CommonDBChild
                 echo "<td>";
                 echo Dropdown::getDropdownName("glpi_entities", $entities_id);
                 echo "</td>";
-                $link = Toolbox::getItemTypeFormURL('PluginOrderOrder');
-                echo '<td><a href="' . $link . "?id=" . $ID . '">' . $name . "</a></td>";
+                $link = Toolbox::getItemTypeFormURL(PluginOrderOrder::class);
+                echo '<td><a href="' . $link . "?id=" . (int) $ID . '">' . htmlescape((string) $name) . "</a></td>";
                 echo "<td>" . $note . " / 5</td>";
-                echo "<td>" . nl2br((string) $comment) . "</td>";
+                echo "<td>" . nl2br(htmlescape((string) $comment)) . "</td>";
                 echo "</tr>";
                 $total += $survey->getTotalNotation($ID);
                 $nb_order++;

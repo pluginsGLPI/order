@@ -88,6 +88,24 @@ final class BillTest extends OrderTestCase
         $this->assertEqualsWithDelta(42.5, (float) $bill->fields['value'], 0.001);
     }
 
+    public function testUpdateBillKeepsItsNumber(): void
+    {
+        $this->login();
+
+        $number = 'INV-' . $this->getUniqueString();
+        $bill = $this->createItem(PluginOrderBill::class, [
+            'name'        => 'Test bill',
+            'number'      => $number,
+            'entities_id' => $this->getTestRootEntity(true),
+        ]);
+
+        $this->assertFalse($bill->update(['id' => $bill->getID(), 'number' => ' ']));
+        $this->hasSessionMessages(ERROR, ['A bill number is mandatory']);
+
+        $bill->getFromDB($bill->getID());
+        $this->assertSame($number, $bill->fields['number']);
+    }
+
     public function testDeleteBill(): void
     {
         $this->login();

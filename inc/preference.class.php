@@ -176,8 +176,12 @@ class PluginOrderPreference extends CommonDBTM
         /** @var array $CFG_GLPI */
         global $CFG_GLPI;
 
+        // A user only sees and saves their own preferences
+        if (!$this->getFromDB($ID) || $this->fields['users_id'] != Session::getLoginUserID()) {
+            return false;
+        }
+
         $version = plugin_version_order();
-        $this->getFromDB($ID);
 
         echo "<form method='post' action='" . Toolbox::getItemTypeFormURL(self::class) . "'><div align='center'>";
         echo "<table class='tab_cadre_fixe' cellpadding='5'>";
@@ -211,6 +215,44 @@ class PluginOrderPreference extends CommonDBTM
     }
 
 
+    /**
+     * Whether the current user may use a signature file: their own one (its name, without its
+     * extension, is their login, case insensitive) or a shared one (its name is not the login of
+     * any user). The signature of another user may not be used.
+     */
+    public static function isUsableSignature(string $filename): bool
+    {
+        $login = strtolower((string) ($_SESSION['glpiname'] ?? ''));
+        if ($login === '' || $filename === '' || $filename !== basename($filename)) {
+            return false;
+        }
+
+        $parts     = explode('.', $filename);
+        $extension = strtolower(array_pop($parts));
+        $name      = implode('.', $parts);
+        if ($name === '' || !in_array($extension, PLUGIN_ORDER_SIGNATURE_EXTENSION, true)) {
+            return false;
+        }
+
+        if (strtolower($name) === $login) {
+            return true;
+        }
+
+        // The login comparison of the database ignores the case
+        return countElementsInTable(User::getTable(), ['name' => $name]) === 0;
+    }
+
+
+    public function prepareInputForUpdate($input)
+    {
+        // The signature of another user may not be chosen
+        if (!empty($input['sign']) && !self::isUsableSignature((string) $input['sign'])) {
+            $input['sign'] = '';
+        }
+
+        return parent::prepareInputForUpdate($input);
+    }
+
     public static function getFiles($directory, $ext)
     {
         $array_file = [];
@@ -225,9 +267,9 @@ class PluginOrderPreference extends CommonDBTM
                 if ($filename === ".." || $filename === ".") {
                     echo "";
                 } elseif ($filetype === 'file' && in_array($extension, $ext)) {
-                    if (in_array($ext, PLUGIN_ORDER_SIGNATURE_EXTENSION)) {
-                        $name = array_shift($basename);
-                        if (strtolower((string) $name) === strtolower((string) $_SESSION["glpiname"])) {
+                    // A user does not see the signatures of the other users
+                    if ($ext === PLUGIN_ORDER_SIGNATURE_EXTENSION) {
+                        if (self::isUsableSignature($filename)) {
                             $array_file[] = [$filename, $filedate, $extension];
                         }
                     } else {
