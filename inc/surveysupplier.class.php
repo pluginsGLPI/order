@@ -28,9 +28,8 @@
  * -------------------------------------------------------------------------
  */
 
+use Glpi\Application\View\TemplateRenderer;
 use Glpi\DBAL\QueryExpression;
-
-use function Safe\json_encode;
 
 class PluginOrderSurveySupplier extends CommonDBChild
 {
@@ -39,6 +38,9 @@ class PluginOrderSurveySupplier extends CommonDBChild
     public static string $itemtype  = 'PluginOrderOrder';
 
     public static string $items_id  = 'plugin_order_orders_id';
+
+    /** Fields of the questions of the survey, see getQuestions() */
+    public const QUESTIONS = ['answer1', 'answer2', 'answer3', 'answer4', 'answer5'];
 
 
     public static function getTypeName($nb = 0)
@@ -79,38 +81,30 @@ class PluginOrderSurveySupplier extends CommonDBChild
     }
 
 
+    /**
+     * Star rating of a question of the survey, 0 to 5: the rating component of the core
+     *
+     * @param string $field answer1 to answer5
+     */
     public function addNotation($field, $value)
     {
-
-        $rand = mt_rand();
-
-        echo "<table style='font-size:0.9em; width:50%' class='tab_format'>";
-        echo "<tr>";
-        echo "<td>";
-        echo sprintf("<select id='%s%d' name='%s'>", $field, $rand, $field);
-        for ($i = 0; $i <= 5; $i++) {
-            echo sprintf("<option value='%d' ", $i) . (($i == $value) ? 'selected' : '')
-            . sprintf('>%d</option>', $i);
-        }
-
-        echo "</select>";
-        $rateit_options = [
-            'value'      => $value,
-            'min'        => 0,
-            'max'        => 5,
-            'step'       => 1,
-            'backingfld' => sprintf('#%s%d', $field, $rand),
-            'ispreset'   => true,
-            'resetable'  => false,
-        ];
-        echo sprintf("<div class='rateit' id='notation%d' data-order-rateit='%s'></div>", $rand, htmlescape(json_encode($rateit_options)));
-        echo "</td>";
-        echo "</tr>";
-        echo "</table>";
-
-        echo Html::script('/plugins/order/js/order_items.js', [], false);
+        echo self::getNotationInput((string) $field, (int) $value);
     }
 
+
+    /**
+     * HTML of the star rating of a question of the survey (components/form/rating.html.twig)
+     */
+    public static function getNotationInput(string $field, int $value): string
+    {
+        return TemplateRenderer::getInstance()->render('components/form/rating.html.twig', [
+            'field_id'   => $field . mt_rand(),
+            'field_name' => $field,
+            'value'      => $value,
+            'max'        => 5,
+            'readonly'   => false,
+        ]);
+    }
 
     public function getTotalNotation($plugin_order_orders_id)
     {
@@ -143,13 +137,13 @@ class PluginOrderSurveySupplier extends CommonDBChild
         /** @var DBmysql $DB */
         global $DB;
 
-        if (!in_array($field, ['answer1', 'answer2', 'answer3', 'answer4', 'answer5'], true)) {
+        if (!in_array($field, self::QUESTIONS, true)) {
             return 0;
         }
 
         $result = $DB->request([
             'SELECT'     => [
-                'SUM'   => 'survey.' . $field . ' AS total',
+                'SUM' => 'survey.' . $field . ' AS total',
                 'COUNT' => 'survey.id AS nb',
             ],
             'FROM'       => self::getTable() . ' AS survey',
@@ -171,7 +165,7 @@ class PluginOrderSurveySupplier extends CommonDBChild
     private static function getOrderJoin(): array
     {
         return [
-            PluginOrderOrder::getTable() . ' AS orders' => [
+            'glpi_plugin_order_orders AS orders' => [
                 'ON' => [
                     'survey' => 'plugin_order_orders_id',
                     'orders' => 'id',
@@ -181,6 +175,27 @@ class PluginOrderSurveySupplier extends CommonDBChild
         ];
     }
 
+
+    /**
+     * The questions of the survey: their field and label
+     *
+     * @return array<string, string>
+     */
+    public static function getQuestions(): array
+    {
+        return [
+            'answer1' => __('Administrative followup quality (contracts, bills, mail, etc.)', 'order'),
+            'answer2' => __('Commercial followup quality, visits, responseness', 'order'),
+            'answer3' => __('Contacts availability', 'order'),
+            'answer4' => __('Quality of supplier intervention', 'order'),
+            'answer5' => __('Reliability about annouced delays', 'order'),
+        ];
+    }
+
+    /**
+     * Quality of a supplier, on the supplier: the surveys of its orders, the average mark of
+     * each question and the final note (templates/supplier_quality.html.twig)
+     */
     public static function showGlobalNotation($suppliers_id)
     {
         /** @var DBmysql $DB */
@@ -191,322 +206,145 @@ class PluginOrderSurveySupplier extends CommonDBChild
             return;
         }
 
-        $survey       = new self();
-        $survey_table = $survey->getTable();
-
-        $criteria = [
-            'SELECT' => [
-                'orders.id',
-                'orders.entities_id',
-                'orders.name',
-                'survey.comment',
-            ],
-            'FROM'       => $survey_table . ' AS survey',
-            'INNER JOIN' => self::getOrderJoin(),
-            'WHERE'      => [
-                'orders.suppliers_id' => $suppliers_id,
-            ] + getEntitiesRestrictCriteria('orders', 'entities_id', '', true),
-            'GROUPBY' => 'survey.id',
-        ];
-        $iterator = $DB->request($criteria);
-        $nb       = count($iterator);
-        $total    = 0;
-        $nb_order = 0;
-
-        echo "<br>";
-        echo "<div class='center'>";
-        echo "<table class='tab_cadre_fixe'>";
-
-        echo "<tr>";
-        echo "<th colspan='4'>" . __s("Supplier quality", "order") . "</th>";
-        echo "</tr>";
-        echo "<tr>";
-        echo "<th>" . __s("Entity") . "</th>";
-        echo "<th>" . __s("Order name", "order") . "</th>";
-        echo "<th>" . __s("Note", "order") . "</th>";
-        echo "<th>" . __s("Comment on survey", "order") . "</th>";
-        echo "</tr>";
-
-        if ($nb !== 0) {
-            foreach ($iterator as $row) {
-                $name        = $row["name"];
-                $ID          = $row["id"];
-                $comment     = $row["comment"];
-                $entities_id = $row["entities_id"];
-                $note        = $survey->getTotalNotation($ID);
-                echo "<tr class='tab_bg_1'>";
-                echo "<td>";
-                echo Dropdown::getDropdownName("glpi_entities", $entities_id);
-                echo "</td>";
-                $link = Toolbox::getItemTypeFormURL(PluginOrderOrder::class);
-                echo '<td><a href="' . $link . "?id=" . (int) $ID . '">' . htmlescape((string) $name) . "</a></td>";
-                echo "<td>" . $note . " / 5</td>";
-                echo "<td>" . nl2br(htmlescape((string) $comment)) . "</td>";
-                echo "</tr>";
-                $total += $survey->getTotalNotation($ID);
-                $nb_order++;
-            }
-
-            echo "<tr>";
-            echo "<th colspan='4'>&nbsp;</th>";
-            echo "</tr>";
-
-            echo "<tr class='tab_bg_1'>";
-            echo "<td colspan='2'></td>";
-            echo "<td><div align='left'>"
-              . __s("Administrative followup quality (contracts, bills, mail, etc.)", "order")
-              . "</div></td>";
-            echo "<td><div align='left'>"
-              . Html::formatNumber($survey->getNotation($suppliers_id, "answer1"))
-              . "&nbsp;/ 5</div></td>";
-
-            echo "<tr class='tab_bg_1'>";
-            echo "<td colspan='2'></td>";
-            echo "<td><div align='left'>"
-              . __s("Commercial followup quality, visits, responseness", "order") . "</div></td>";
-            echo "<td><div align='left'>"
-              . Html::formatNumber($survey->getNotation($suppliers_id, "answer2"))
-              . "&nbsp;/ 5</div></td>";
-
-            echo "<tr class='tab_bg_1'>";
-            echo "<td colspan='2'></td>";
-            echo "<td><div align='left'>" . __s("Contacts availability", "order") . "</div></td>";
-            echo "<td><div align='left'>"
-              . Html::formatNumber($survey->getNotation($suppliers_id, "answer3"))
-              . "&nbsp;/ 5</div></td>";
-
-            echo "<tr class='tab_bg_1'>";
-            echo "<td colspan='2'></td>";
-            echo "<td><div align='left'>"
-              . __s("Quality of supplier intervention", "order") . "</div></td>";
-            echo "<td><div align='left'>"
-              . Html::formatNumber($survey->getNotation($suppliers_id, "answer4"))
-              . "&nbsp;/ 5</div></td>";
-
-            echo "<tr class='tab_bg_1'>";
-            echo "<td colspan='2'></td>";
-            echo "<td><div align='left'>" . __s("Reliability about annouced delays", "order")
-              . "</div></td>";
-            echo "<td><div align='left'>"
-              . Html::formatNumber($survey->getNotation($suppliers_id, "answer5"))
-              . "&nbsp;/ 5</div></td>";
-
-            echo "<tr>";
-            echo "<th colspan='4'>&nbsp;</th>";
-            echo "</tr>";
-
-            echo "<tr class='tab_bg_1 b'>";
-            echo "<td colspan='2'></td>";
-            echo "<td><div align='left'>" . __s("Final supplier note", "order") . "</div></td>";
-            echo "<td><div align='left'>" . Html::formatNumber($total / $nb_order) . "&nbsp;/ 5</div></td>";
-            echo "</tr>";
+        $survey = new self();
+        $order  = new PluginOrderOrder();
+        $rows   = [];
+        $total  = 0;
+        foreach (
+            $DB->request([
+                'SELECT'     => [
+                    'orders.id',
+                    'orders.entities_id',
+                    'orders.name',
+                    'survey.comment',
+                ],
+                'FROM'       => self::getTable() . ' AS survey',
+                'INNER JOIN' => self::getOrderJoin(),
+                'WHERE'      => [
+                    'orders.suppliers_id' => $suppliers_id,
+                ] + getEntitiesRestrictCriteria('orders', 'entities_id', '', true),
+                'GROUPBY'    => 'survey.id',
+            ]) as $row
+        ) {
+            $note   = $survey->getTotalNotation($row['id']);
+            $total += $note;
+            $rows[] = [
+                'entity'  => Dropdown::getDropdownName('glpi_entities', $row['entities_id']),
+                'order'   => $order->getFromDB($row['id']) && $order->can($row['id'], READ)
+                    ? $order->getLink()
+                    : htmlescape($row['name']),
+                'note'    => Html::formatNumber($note),
+                'comment' => (string) $row['comment'],
+            ];
         }
 
-        echo "</table>";
-        echo "</div>";
+        $questions = [];
+        if ($rows !== []) {
+            foreach (self::getQuestions() as $field => $label) {
+                $questions[] = [
+                    'label' => $label,
+                    'note'  => Html::formatNumber($survey->getNotation($suppliers_id, $field)),
+                ];
+            }
+        }
+
+        TemplateRenderer::getInstance()->display('@order/supplier_quality.html.twig', [
+            'rows'       => $rows,
+            'questions'  => $questions,
+            'final_note' => $rows !== [] ? Html::formatNumber($total / count($rows)) : null,
+        ]);
     }
 
 
+    /**
+     * Survey of the supplier of an order: a mark from 0 to 5 for each question and a comment
+     * (templates/survey_supplier_form.html.twig)
+     */
     public function showForm($ID, $options = [])
     {
         if (!self::canView()) {
             return false;
         }
 
-        $plugin_order_orders_id = -1;
-        if (isset($options['plugin_order_orders_id'])) {
-            $plugin_order_orders_id = $options['plugin_order_orders_id'];
-        }
-
+        $orders_id = (int) ($options['plugin_order_orders_id'] ?? -1);
         if ($ID > 0) {
             $this->check($ID, READ);
         } else {
             // Create item
-            $input = [
-                'plugin_order_orders_id' => $options['plugin_order_orders_id'],
-            ];
+            $input = ['plugin_order_orders_id' => $orders_id];
             $this->check(-1, UPDATE, $input);
         }
 
         $this->initForm($ID, $options);
 
-        $options['colspan'] = 1;
-        $this->showFormHeader($options);
-
         $order = new PluginOrderOrder();
-        $order->getFromDB($plugin_order_orders_id);
-        echo Html::hidden('plugin_order_orders_id', ['value' => $plugin_order_orders_id]);
-        echo Html::hidden('entities_id', ['value' => $order->getEntityID()]);
-        echo Html::hidden('is_recursive', ['value' => (int) $order->isRecursive()]);
+        $order->getFromDB($orders_id);
 
-        echo "<tr class='tab_bg_1'><td>" . __s("Supplier") . ": </td><td>";
-        $suppliers_id = $order->fields["suppliers_id"];
-        if ($ID > 0) {
-            $suppliers_id = $this->fields["suppliers_id"];
+        $suppliers_id = (int) ($ID > 0 ? $this->fields['suppliers_id'] : ($order->fields['suppliers_id'] ?? 0));
+        $supplier     = new Supplier();
+        $supplier_html = $supplier->getFromDB($suppliers_id) && $supplier->can($suppliers_id, READ)
+            ? $supplier->getLink()
+            : htmlescape(Dropdown::getDropdownName('glpi_suppliers', $suppliers_id));
+
+        $questions = [];
+        foreach (self::getQuestions() as $field => $label) {
+            $questions[] = [
+                'field' => $field,
+                'label' => $label,
+                'input' => self::getNotationInput($field, (int) $this->fields[$field]),
+            ];
         }
 
-        $link = Toolbox::getItemTypeFormURL('Supplier');
-        echo '<a href="' . $link . "?id=" . $suppliers_id . '">'
-         . Dropdown::getDropdownName("glpi_suppliers", $suppliers_id) . "</a>";
-        echo Html::hidden('suppliers_id', ['value' => $suppliers_id]);
-        echo "</td>";
-        echo "</tr>";
+        $options['entities_id'] = $order->getEntityID();
 
-        echo "<tr class='tab_bg_1'><td>"
-           . __s("Administrative followup quality (contracts, bills, mail, etc.)", "order")
-           . ": </td><td>";
-        $this->addNotation("answer1", $this->fields["answer1"]);
-        echo "</td>";
-        echo "</tr>";
+        TemplateRenderer::getInstance()->display('@order/survey_supplier_form.html.twig', [
+            'item'          => $this,
+            'params'        => $options,
+            'orders_id'     => $orders_id,
+            'is_recursive'  => (int) $order->isRecursive(),
+            'suppliers_id'  => $suppliers_id,
+            'supplier_html' => $supplier_html,
+            'questions'     => $questions,
+            'average'       => $ID > 0 ? Html::formatNumber($this->getTotalNotation($this->fields['plugin_order_orders_id'])) : null,
+        ]);
 
-        echo "<tr class='tab_bg_1'><td>"
-           . __s("Commercial followup quality, visits, responseness", "order") . ": </td><td>";
-        $this->addNotation("answer2", $this->fields["answer2"]);
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1'><td>" . __s("Contacts availability", "order") . ": </td><td>";
-        $this->addNotation("answer3", $this->fields["answer3"]);
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1'><td>"
-           . __s("Quality of supplier intervention", "order") . ": </td><td>";
-        $this->addNotation("answer4", $this->fields["answer4"]);
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1'><td>"
-           . __s("Reliability about annouced delays", "order") . ": </td><td>";
-        $this->addNotation("answer5", $this->fields["answer5"]);
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1'><td>";
-        //comments of order
-        echo __s("Comments") . ": </td>";
-        echo "<td>";
-        echo "<textarea cols='80' rows='4' name='comment'>" . htmlescape($this->fields["comment"]) . "</textarea>";
-        echo "</td>";
-        echo "</tr>";
-
-        if ($ID > 0) {
-            echo "<tr><th><div align='left'>" . __s("Average mark up to 5 (X points / 5)", "order")
-            . ": </div></th><th><div align='left'>";
-            $total = $this->getTotalNotation($this->fields["plugin_order_orders_id"]);
-            echo Html::formatNumber($total) . " / 5";
-            echo "</div></th>";
-            echo "</tr>";
-        }
-
-        $this->showFormButtons($options);
         return true;
     }
 
 
+    /**
+     * Tab "Supplier quality" of an order: its survey, which may be deleted
+     * (templates/survey_supplier_list.html.twig)
+     */
     public static function showOrderSupplierSurvey($ID)
     {
-        /** @var DBmysql $DB */
-        global $DB;
-
         $order = new PluginOrderOrder();
         $order->getFromDB($ID);
 
         $survey = new self();
+        Session::initNavigateListItems(self::class, __("Order", "order") . " = " . $order->fields["name"]);
 
-        $table = self::getTable();
-        Session::initNavigateListItems(self::class, __s("Order", "order") . " = " . $order->fields["name"]);
-
-        $candelete = $order->can($ID, DELETE);
-        $criteria = [
-            'FROM' => $table,
-            'WHERE' => ['plugin_order_orders_id' => $ID],
-        ];
-        $iterator = $DB->request($criteria);
-        $rand      = mt_rand();
-        echo "<div class='center'>";
-        echo sprintf("<form method='post' name='show_suppliersurvey%d' id='show_suppliersurvey%d' ", $rand, $rand)
-            . ' action="' . Toolbox::getItemTypeFormURL(self::class) . '">';
-        echo Html::hidden('plugin_order_orders_id', ['value' => $ID]);
-        echo "<table class='tab_cadre_fixe'>";
-
-        echo "<tr><th colspan='5'>" . __s("Supplier quality", "order") . "</th></tr>";
-        echo "<tr><th>&nbsp;</th>";
-        echo "<th>" . __s("Supplier") . "</th>";
-        echo "<th>" . __s("Note", "order") . "</th>";
-        echo "<th>" . __s("Comment on survey", "order") . "</th>";
-        echo "</tr>";
-
-        if (count($iterator) > 0) {
-            foreach ($iterator as $data) {
-                Session::addToNavigateListItems(self::class, (int) $data['id']);
-                echo Html::hidden("item[" . $data["id"] . "]", ['value' => $ID]);
-                echo "<tr class='tab_bg_1 center'>";
-                echo "<td>";
-                if ($candelete) {
-                    echo "<input type='checkbox' name='check[" . $data["id"] . "]'";
-                    if (
-                        isset($_POST['check'])
-                        && (
-                            is_string($_POST['check'])
-                            && $_POST['check'] == 'all'
-                            || (
-                                is_array($_POST['check'])
-                                && isset($_POST['check']['all'])
-                            )
-                        )
-                    ) {
-                        echo " checked ";
-                    }
-
-                    echo ">";
-                }
-
-                echo "</td>";
-                $link = Toolbox::getItemTypeFormURL(self::class);
-                echo "<td><a href='" . $link . "?id=" . $data["id"] . "&plugin_order_orders_id=" . $ID . "'>"
-                . Dropdown::getDropdownName("glpi_suppliers", (int) $data["suppliers_id"]) . "</a></td>";
-                echo "<td>";
-                $total = $survey->getTotalNotation($ID);
-                echo $total . " / 5";
-                echo "</td>";
-                echo "<td>";
-                echo htmlescape($data["comment"]);
-                echo "</td>";
-                echo "</tr>";
-            }
-
-            echo "</table>";
-
-            if ($candelete) {
-                echo "<div class='center'>";
-                $formname = 'show_suppliersurvey' . $rand;
-                echo "<table width='950px'>";
-                $arrow = "fas fa-level-up-alt";
-
-                echo "<tr>";
-                echo sprintf("<td><i class='%s fa-flip-horizontal fa-lg mx-2'></i></td>", $arrow);
-                echo "<td class='center' style='white-space:nowrap;'>";
-                echo sprintf("<a data-order-mark-checkboxes='%s' href='#'>", htmlescape($formname)) . __s('Check all') . "</a></td>";
-                echo "<td>/</td>";
-                echo "<td class='center' style='white-space:nowrap;'>";
-                echo sprintf("<a data-order-unmark-checkboxes='%s' href='#'>", htmlescape($formname)) . __s('Uncheck all') . "</a></td>";
-                echo "<td class='left' width='80%'>";
-
-                echo "<input type='submit' name='delete' ";
-                echo 'value="' . addslashes(_sx('button', 'Delete permanently')) . "\" class='btn btn-primary'>&nbsp;";
-                echo "</td></tr>";
-                echo "</table>";
-                echo "</div>";
-            }
-        } else {
-            echo "</table>";
+        $link = Toolbox::getItemTypeFormURL(self::class);
+        $rows = [];
+        foreach (getAllDataFromTable(self::getTable(), ['plugin_order_orders_id' => $ID]) as $data) {
+            Session::addToNavigateListItems(self::class, (int) $data['id']);
+            $rows[] = [
+                'id'       => (int) $data['id'],
+                'url'      => $link . '?id=' . $data['id'] . '&plugin_order_orders_id=' . $ID,
+                'supplier' => Dropdown::getDropdownName('glpi_suppliers', (int) $data['suppliers_id']),
+                'note'     => Html::formatNumber($survey->getTotalNotation($ID)),
+                'comment'  => (string) $data['comment'],
+            ];
         }
 
-        Html::closeForm();
-        echo "</div>";
+        TemplateRenderer::getInstance()->display('@order/survey_supplier_list.html.twig', [
+            'rows'      => $rows,
+            'orders_id' => (int) $ID,
+            'candelete' => $order->can($ID, DELETE),
+            'form_url'  => $link,
+            'rand'      => mt_rand(),
+        ]);
     }
-
 
     public function checkIfSupplierSurveyExists($orders_id)
     {
@@ -625,7 +463,7 @@ class PluginOrderSurveySupplier extends CommonDBChild
                 $config->canUseSupplierSatisfaction()
                 && $item->getState() == PluginOrderOrderState::DELIVERED
             ) {
-                return __s("Supplier quality", "order");
+                return self::createTabEntry(__("Supplier quality", "order"), 0, null, 'ti ti-star');
             }
         }
 

@@ -98,6 +98,6 @@ if (isset($_POST["update"])) {
     Html::redirect($_SERVER["HTTP_REFERER"]);
 } else {
     Html::header(__s("Orders management", "order"), '', "management", "PluginOrderMenu", "reception");
-    $reception->showForm($_GET["id"]);
+    $reception->display(["id" => $_GET["id"]]);
     Html::footer();
 }

@@ -1,0 +1,100 @@
+{#
+ # -------------------------------------------------------------------------
+ # Order plugin for GLPI
+ # -------------------------------------------------------------------------
+ #
+ # LICENSE
+ #
+ # This file is part of Order.
+ #
+ # Order is free software; you can redistribute it and/or modify
+ # it under the terms of the GNU General Public License as published by
+ # the Free Software Foundation; either version 3 of the License, or
+ # (at your option) any later version.
+ #
+ # Order is distributed in the hope that it will be useful,
+ # but WITHOUT ANY WARRANTY; without even the implied warranty of
+ # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ # GNU General Public License for more details.
+ #
+ # You should have received a copy of the GNU General Public License
+ # along with Order. If not, see <http://www.gnu.org/licenses/>.
+ # -------------------------------------------------------------------------
+ # @copyright Copyright (C) 2009-2023 by Order plugin team.
+ # @license   GPLv3 https://www.gnu.org/licenses/gpl-3.0.html
+ # @link      https://github.com/pluginsGLPI/order
+ # -------------------------------------------------------------------------
+ #}
+
+{#
+ # Orders of a budget (PluginOrderOrder::showForBudget()); an order is unlinked from the
+ # budget by front/order.form.php.
+ #
+ # Expected context:
+ #  - pager:    pager of the list (HTML)
+ #  - rows:     list of {id, name, url, canunlink, state, entity, price_ht, price_ati}, url null
+ #              when the order may not be viewed
+ #  - used:     tax free price of all the orders of the budget, but the canceled ones
+ #  - form_url: front/order.form.php
+ #}
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">
+            <i class="ti ti-shopping-cart me-2" aria-hidden="true"></i>{{ __('Linked orders', 'order') }}
+        </h3>
+        <div class="card-actions">
+            {{ __('Budget already used') }}
+            <span class="badge bg-blue-lt ms-1">{{ used }}</span>
+        </div>
+    </div>
+    {% if rows is empty %}
+        <div class="card-body">
+            <div class="alert alert-info mb-0">{{ __('No item to display') }}</div>
+        </div>
+    {% else %}
+        {{ pager|raw }}
+        <div class="table-responsive">
+            <table class="table table-hover card-table mb-0">
+                <thead>
+                    <tr>
+                        <th>{{ __('Name') }}</th>
+                        <th>{{ __('Order status', 'order') }}</th>
+                        <th>{{ __('Entity') }}</th>
+                        <th class="text-end">{{ __('Price tax free', 'order') }}</th>
+                        <th class="text-end">{{ __('Price ATI', 'order') }}</th>
+                        <th class="w-1">{{ _n('Action', 'Actions', 2) }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in rows %}
+                        <tr>
+                            <td>
+                                {% if row.url is not null %}
+                                    <a href="{{ row.url }}">{{ row.name }}</a>
+                                {% else %}
+                                    {{ row.name }}
+                                {% endif %}
+                            </td>
+                            <td>{{ row.state }}</td>
+                            <td>{{ row.entity }}</td>
+                            <td class="text-end">{{ row.price_ht }}</td>
+                            <td class="text-end">{{ row.price_ati }}</td>
+                            <td class="w-1">
+                                {% if row.canunlink %}
+                                    <form method="post" action="{{ form_url }}" class="m-0" data-submit-once>
+                                        <input type="hidden" name="id" value="{{ row.id }}">
+                                        <button type="submit" name="unlink_order" value="1" class="btn btn-sm btn-ghost-danger text-nowrap">
+                                            <i class="ti ti-unlink" aria-hidden="true"></i>
+                                            <span>{{ __('Unlink', 'order') }}</span>
+                                        </button>
+                                    </form>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% endif %}
+</div>

@@ -1,0 +1,52 @@
+{#
+ # -------------------------------------------------------------------------
+ # Order plugin for GLPI
+ # -------------------------------------------------------------------------
+ #
+ # LICENSE
+ #
+ # This file is part of Order.
+ #
+ # Order is free software; you can redistribute it and/or modify
+ # it under the terms of the GNU General Public License as published by
+ # the Free Software Foundation; either version 3 of the License, or
+ # (at your option) any later version.
+ #
+ # Order is distributed in the hope that it will be useful,
+ # but WITHOUT ANY WARRANTY; without even the implied warranty of
+ # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ # GNU General Public License for more details.
+ #
+ # You should have received a copy of the GNU General Public License
+ # along with Order. If not, see <http://www.gnu.org/licenses/>.
+ # -------------------------------------------------------------------------
+ # @copyright Copyright (C) 2009-2023 by Order plugin team.
+ # @license   GPLv3 https://www.gnu.org/licenses/gpl-3.0.html
+ # @link      https://github.com/pluginsGLPI/order
+ # -------------------------------------------------------------------------
+ #}
+
+{#
+ # Supplier detail of an order (PluginOrderOrder_Supplier::showForm()), in the generic form of
+ # GLPI: the supplier of the order, its quote and order numbers.
+ #
+ # Expected context:
+ #  - item, params:  see generic_show_form.html.twig (params.entities_id: entity of the order)
+ #  - orders_id:     the order
+ #  - is_recursive:  the order is recursive
+ #  - suppliers_id:  the supplier
+ #  - supplier_html: its link or name, escaped HTML
+ #}
+
+{% extends 'generic_show_form.html.twig' %}
+{% import 'components/form/fields_macros.html.twig' as fields %}
+
+{% block form_fields %}
+    {{ fields.hiddenField('plugin_order_orders_id', orders_id) }}
+    {{ fields.hiddenField('is_recursive', is_recursive) }}
+    {{ fields.hiddenField('suppliers_id', suppliers_id) }}
+
+    {{ fields.htmlField('_supplier', supplier_html, __('Supplier')) }}
+    {{ fields.textField('num_quote', item.fields['num_quote'], __('Quote number', 'order')) }}
+    {{ fields.textField('num_order', item.fields['num_order'], __('Order number')) }}
+{% endblock %}

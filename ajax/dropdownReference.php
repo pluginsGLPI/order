@@ -28,8 +28,13 @@
  * -------------------------------------------------------------------------
  */
 
-/** @var DBmysql $DB */
-global $DB;
+use Glpi\Application\View\TemplateRenderer;
+
+/**
+ * @var DBmysql $DB
+ * @var array $CFG_GLPI
+ */
+global $DB, $CFG_GLPI;
 
 Session::checkRight(PluginOrderReference::$rightname, READ);
 
@@ -76,7 +81,7 @@ if (isset($_POST["itemtype"])) {
     Ajax::updateItemOnSelectEvent(
         'dropdown_plugin_order_references_id' . $_POST['rand'],
         'show_priceht',
-        '../ajax/dropdownReference.php',
+        $CFG_GLPI['root_doc'] . '/plugins/order/ajax/dropdownReference.php',
         [
             'reference_id' => '__VALUE__',
             'suppliers_id' => $_POST['suppliers_id'],
@@ -92,8 +97,10 @@ if (isset($_POST["itemtype"])) {
             'suppliers_id' => $_POST['suppliers_id'],
         ],
     ];
-    // No price for this supplier: an empty price, not a warning
     $row = $DB->request($criteria)->current();
-    $price = Html::formatNumber((float) ($row['price_taxfree'] ?? 0), true);
-    echo sprintf("<input value='%s' type='number' class='form-control' step='", $price) . PLUGIN_ORDER_NUMBER_STEP . "' name='price' class='decimal' min='0' />";
+
+    TemplateRenderer::getInstance()->display('@order/order_item_price.html.twig', [
+        'price'       => Html::formatNumber((float) ($row['price_taxfree'] ?? 0), true),
+        'number_step' => PLUGIN_ORDER_NUMBER_STEP,
+    ]);
 }

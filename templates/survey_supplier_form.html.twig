@@ -1,0 +1,63 @@
+{#
+ # -------------------------------------------------------------------------
+ # Order plugin for GLPI
+ # -------------------------------------------------------------------------
+ #
+ # LICENSE
+ #
+ # This file is part of Order.
+ #
+ # Order is free software; you can redistribute it and/or modify
+ # it under the terms of the GNU General Public License as published by
+ # the Free Software Foundation; either version 3 of the License, or
+ # (at your option) any later version.
+ #
+ # Order is distributed in the hope that it will be useful,
+ # but WITHOUT ANY WARRANTY; without even the implied warranty of
+ # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ # GNU General Public License for more details.
+ #
+ # You should have received a copy of the GNU General Public License
+ # along with Order. If not, see <http://www.gnu.org/licenses/>.
+ # -------------------------------------------------------------------------
+ # @copyright Copyright (C) 2009-2023 by Order plugin team.
+ # @license   GPLv3 https://www.gnu.org/licenses/gpl-3.0.html
+ # @link      https://github.com/pluginsGLPI/order
+ # -------------------------------------------------------------------------
+ #}
+
+{#
+ # Survey of the supplier of an order (PluginOrderSurveySupplier::showForm()), in the generic
+ # form of GLPI: a mark from 0 to 5 for each question, with the star rating of the core.
+ #
+ # Expected context:
+ #  - item, params:  see generic_show_form.html.twig (params.entities_id: entity of the order)
+ #  - orders_id:     the order
+ #  - is_recursive:  the order is recursive
+ #  - suppliers_id:  the supplier
+ #  - supplier_html: its link or name, escaped HTML
+ #  - questions:     list of {field, label, input}, input the rating of the core (HTML)
+ #  - average:       the average mark of an existing survey, null for a new one
+ #}
+
+{% extends 'generic_show_form.html.twig' %}
+{% import 'components/form/fields_macros.html.twig' as fields %}
+
+{% block form_fields %}
+    {{ fields.hiddenField('plugin_order_orders_id', orders_id) }}
+    {{ fields.hiddenField('is_recursive', is_recursive) }}
+    {{ fields.hiddenField('suppliers_id', suppliers_id) }}
+
+    {{ fields.htmlField('_supplier', supplier_html, __('Supplier')) }}
+    {% if average is not null %}
+        {{ fields.htmlField('_average', '<span class="badge bg-orange-lt fs-4">' ~ average|e ~ ' / 5</span>', __('Average mark up to 5 (X points / 5)', 'order')) }}
+    {% else %}
+        {{ fields.nullField() }}
+    {% endif %}
+
+    {% for question in questions %}
+        {{ fields.field(question.field, question.input, question.label) }}
+    {% endfor %}
+
+    {{ fields.textareaField('comment', item.fields['comment'], __('Comments'), {full_width: true}) }}
+{% endblock %}

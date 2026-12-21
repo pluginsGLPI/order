@@ -1,0 +1,77 @@
+{#
+ # -------------------------------------------------------------------------
+ # Order plugin for GLPI
+ # -------------------------------------------------------------------------
+ #
+ # LICENSE
+ #
+ # This file is part of Order.
+ #
+ # Order is free software; you can redistribute it and/or modify
+ # it under the terms of the GNU General Public License as published by
+ # the Free Software Foundation; either version 3 of the License, or
+ # (at your option) any later version.
+ #
+ # Order is distributed in the hope that it will be useful,
+ # but WITHOUT ANY WARRANTY; without even the implied warranty of
+ # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ # GNU General Public License for more details.
+ #
+ # You should have received a copy of the GNU General Public License
+ # along with Order. If not, see <http://www.gnu.org/licenses/>.
+ # -------------------------------------------------------------------------
+ # @copyright Copyright (C) 2009-2023 by Order plugin team.
+ # @license   GPLv3 https://www.gnu.org/licenses/gpl-3.0.html
+ # @link      https://github.com/pluginsGLPI/order
+ # -------------------------------------------------------------------------
+ #}
+
+{#
+ # Line of an order (PluginOrderOrder_Item::showForm()), saved by front/order_item.form.php.
+ #
+ # Expected context:
+ #  - item, params:    see generic_show_form.html.twig
+ #  - order_link:      link to the order (HTML)
+ #  - reference_html:  the reference of the line, a link when it may be viewed
+ #  - canedit:         the prices may be edited (order still a draft)
+ #  - canedit_comment: the description may be edited
+ #  - number_step:     step of the prices
+ #  - price_taxfree, tax, discount, price_discounted, price_ati, deliverystate: values shown
+ #}
+
+{% extends 'generic_show_form.html.twig' %}
+{% import 'components/form/fields_macros.html.twig' as fields %}
+
+{% block form_fields %}
+    {{ fields.hiddenField('plugin_order_orders_id', item.fields['plugin_order_orders_id']) }}
+
+    {{ fields.htmlField('plugin_order_orders_id_link', order_link, __('Order', 'order')) }}
+    {{ fields.htmlField('reference', reference_html, __('Reference')) }}
+
+    {% if canedit %}
+        {{ fields.numberField('price_taxfree', item.fields['price_taxfree'], __('Unit price tax free', 'order'), {
+            min: 0,
+            step: number_step,
+        }) }}
+        {{ fields.dropdownField('PluginOrderOrderTax', 'plugin_order_ordertaxes_id', item.fields['plugin_order_ordertaxes_id'], __('VAT', 'order')) }}
+        {{ fields.numberField('discount', item.fields['discount'], __('Discount (%)', 'order'), {
+            min: 0,
+            max: 100,
+            step: number_step,
+        }) }}
+    {% else %}
+        {{ fields.htmlField('price_taxfree', price_taxfree|e, __('Unit price tax free', 'order')) }}
+        {{ fields.htmlField('plugin_order_ordertaxes_id', tax|e, __('VAT', 'order')) }}
+        {{ fields.htmlField('discount', discount|e, __('Discount (%)', 'order')) }}
+    {% endif %}
+
+    {{ fields.htmlField('price_discounted', price_discounted|e, __('Discounted price tax free', 'order')) }}
+    {{ fields.htmlField('price_ati', price_ati|e, __('Price ATI', 'order')) }}
+    {{ fields.htmlField('plugin_order_deliverystates_id', deliverystate|e, __('Status')) }}
+
+    {% if canedit_comment %}
+        {{ fields.textareaField('comment', item.fields['comment'], __('Description'), {full_width: true}) }}
+    {% else %}
+        {{ fields.htmlField('comment', item.fields['comment']|e|nl2br, __('Description'), {full_width: true}) }}
+    {% endif %}
+{% endblock %}

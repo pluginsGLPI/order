@@ -56,11 +56,13 @@ class PluginOrderMenu extends CommonGLPI
             if (PluginOrderOrder::canCreate()) {
                 $menu['options']['order']['links'] = [
                     'search' => PluginOrderOrder::getSearchURL(false),
-                    'add'    => "/front/setup.templates.php?itemtype=PluginOrderOrder&add=1",
+                    // Choice of the template: the list of the core, with the header of the plugin
+                    'add'    => '/plugins/order/front/order.templates.php?add=1',
                 ];
             }
 
-            $menu['options']['order']['links']['template'] = "/front/setup.templates.php?itemtype=PluginOrderOrder&add=0";
+            // The list of the core, with the header of the plugin
+            $menu['options']['order']['links']['template'] = "/plugins/order/front/order.templates.php?add=0";
             if (PluginOrderConfig::canView()) {
                 $menu['options']['order']['links']['config'] = PluginOrderConfig::getFormURL(false);
             }

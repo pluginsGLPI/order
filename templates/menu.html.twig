@@ -1,0 +1,57 @@
+{#
+ # -------------------------------------------------------------------------
+ # Order plugin for GLPI
+ # -------------------------------------------------------------------------
+ #
+ # LICENSE
+ #
+ # This file is part of Order.
+ #
+ # Order is free software; you can redistribute it and/or modify
+ # it under the terms of the GNU General Public License as published by
+ # the Free Software Foundation; either version 3 of the License, or
+ # (at your option) any later version.
+ #
+ # Order is distributed in the hope that it will be useful,
+ # but WITHOUT ANY WARRANTY; without even the implied warranty of
+ # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ # GNU General Public License for more details.
+ #
+ # You should have received a copy of the GNU General Public License
+ # along with Order. If not, see <http://www.gnu.org/licenses/>.
+ # -------------------------------------------------------------------------
+ # @copyright Copyright (C) 2009-2023 by Order plugin team.
+ # @license   GPLv3 https://www.gnu.org/licenses/gpl-3.0.html
+ # @link      https://github.com/pluginsGLPI/order
+ # -------------------------------------------------------------------------
+ #}
+
+{#
+ # Home page of the plugin (front/menu.php): a card for each list the user may view, as the menu
+ # of the manual inventory plugin, each in its own colour.
+ #
+ # Expected context:
+ #  - entries: list of {label, icon, url, color}, color one of the light colours of Tabler
+ #             (blue, green, orange...)
+ #}
+
+<div class="container-lg my-3">
+    <h2 class="mb-3">
+        <i class="ti ti-shopping-cart me-2" aria-hidden="true"></i>{{ __("Orders management", "order") }}
+    </h2>
+    <div class="row row-cards g-3">
+        {% for entry in entries %}
+            <div class="col-12 col-sm-6 col-lg-4">
+                <a href="{{ entry.url }}" class="card card-link card-link-pop h-100 text-reset text-decoration-none">
+                    <div class="card-status-top bg-{{ entry.color }}"></div>
+                    <div class="card-body text-center py-4">
+                        <span class="avatar avatar-xl bg-{{ entry.color }}-lt text-{{ entry.color }} mb-3">
+                            <i class="{{ entry.icon }} fs-1" aria-hidden="true"></i>
+                        </span>
+                        <h3 class="card-title mb-0">{{ entry.label }}</h3>
+                    </div>
+                </a>
+            </div>
+        {% endfor %}
+    </div>
+</div>
