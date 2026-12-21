@@ -32,7 +32,11 @@ namespace GlpiPlugin\Order\Tests\Units;
 
 use Computer;
 use GlpiPlugin\Order\Tests\OrderTestCase;
+use PluginOrderMenu;
+use PluginOrderOrder;
 use PluginOrderOrder_Item;
+use PluginOrderOrderState;
+use PluginOrderReception;
 use PluginOrderReference;
 use Search;
 
@@ -137,5 +141,65 @@ final class OrderItemTest extends OrderTestCase
         $row = $data['data']['rows'][0];
         $this->assertSame($reference->fields['name'], $row['PluginOrderOrder_Item_6'][0]['name']);
         $this->assertSame('MFR-REF-42', $row['PluginOrderOrder_Item_7'][0]['name']);
+    }
+
+    public function testSearchDisplaysAndFiltersOnOrderColumns(): void
+    {
+        $this->login();
+
+        $supplier  = $this->createSupplier();
+        $reference = $this->createReference($supplier, Computer::class, 100);
+
+        $order = $this->createOrder([
+            'suppliers_id' => $supplier->getID(),
+            'order_date'   => '2026-11-20',
+        ]);
+        $this->addReferenceToOrder($order, $reference, 2, 100, 0);
+
+        // Lines of another order must not match the order number criterion.
+        $other_order = $this->createOrder();
+        $this->addReferenceToOrder($other_order, $reference, 1, 100, 0);
+
+        $state = $this->createItem(PluginOrderOrderState::class, [
+            'name' => 'Order state ' . $this->getUniqueString(),
+        ]);
+        $order = $this->updateItem(PluginOrderOrder::class, $order->getID(), [
+            'plugin_order_orderstates_id' => $state->getID(),
+        ]);
+
+        $data = Search::getDatas(PluginOrderOrder_Item::class, [
+            'criteria' => [[
+                'field'      => 100,
+                'searchtype' => 'contains',
+                'value'      => $order->fields['num_order'],
+            ],
+            ],
+        ], [9, 100, 101, 102, 103, 104]);
+
+        $this->assertSame(2, $data['data']['totalcount']);
+        foreach ($data['data']['rows'] as $row) {
+            $this->assertSame($order->fields['num_order'], $row['PluginOrderOrder_Item_100'][0]['name']);
+            $this->assertSame($order->fields['name'], $row['PluginOrderOrder_Item_101'][0]['name']);
+            $this->assertSame('2026-11-20', $row['PluginOrderOrder_Item_102'][0]['name']);
+            $this->assertSame($state->fields['name'], $row['PluginOrderOrder_Item_103'][0]['name']);
+            $this->assertSame($supplier->fields['name'], $row['PluginOrderOrder_Item_104'][0]['name']);
+            $this->assertSame(
+                PluginOrderReception::getReceptionStatusLabel(PluginOrderOrder::ORDER_DEVICE_NOT_DELIVRED),
+                $row['PluginOrderOrder_Item_9']['displayname'],
+            );
+        }
+    }
+
+    public function testOrderLinesAreInTheMenu(): void
+    {
+        $this->login();
+
+        $menu = PluginOrderMenu::getMenuContent();
+
+        $this->assertArrayHasKey('orderitem', $menu['options']);
+        $this->assertSame(
+            PluginOrderOrder_Item::getSearchURL(false),
+            $menu['options']['orderitem']['page'],
+        );
     }
 }

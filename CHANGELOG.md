@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- "Order lines" list in the menu, with the order number, name, date, status, supplier and type of each line, searchable and exportable
+
 ## [2.13.1] - 2026-12-09
 
 ### Added

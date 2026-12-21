@@ -272,7 +272,8 @@ function plugin_order_getAddSearchOptions($itemtype)
 
 function plugin_order_addLeftJoin($type, $ref_table, $new_table, $linkfield, &$already_link_tables)
 {
-    if ($type == PluginOrderBill::class) {
+    // Order lines and bills reach their order through their own foreign key.
+    if ($type == PluginOrderBill::class || $type == PluginOrderOrder_Item::class) {
         return "";
     }
 
