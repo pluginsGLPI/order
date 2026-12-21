@@ -2292,7 +2292,7 @@ class PluginOrderOrder extends CommonDBTM
             'WHERE' => [
                 'orders.budgets_id'  => $budgets_id,
                 'orders.is_template' => 0,
-                ['NOT' => ['orders.plugin_order_orderstates_id' => PluginOrderOrderState::CANCELED]],
+                ['NOT' => ['orders.plugin_order_orderstates_id' => (int) PluginOrderConfig::getConfig()->getCanceledState()]],
             ],
         ])->current();
 
