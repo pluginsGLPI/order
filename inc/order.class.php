@@ -2219,6 +2219,7 @@ class PluginOrderOrder extends CommonDBTM
                         "class='btn btn-sm btn-outline-secondary'",
                     );
                 }
+
                 echo "</td>";
                 echo "<td>";
 
