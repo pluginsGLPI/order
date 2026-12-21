@@ -56,13 +56,6 @@ class PluginOrderOrder_Item extends CommonDBRelation // phpcs:ignore
     public static bool $check_entity_coherency = false;
 
     /**
-     * Names and bill links already rendered by the bills tab, keyed by table and id.
-     *
-     * @var array<string, array<int, string>>
-     */
-    private array $bills_tab_cache = [];
-
-    /**
      * Set by install() when the upgraded database predates 1.5.0 (its order lines had no
      * entities_id yet). The 1.5.0 entity forwarding of the tables installed afterwards
      * (PluginOrderReference_Supplier) relies on it: their own schema no longer tells.
@@ -451,275 +444,100 @@ class PluginOrderOrder_Item extends CommonDBRelation // phpcs:ignore
          */
         global $DB, $CFG_GLPI;
 
-        $order     = new PluginOrderOrder();
-        $reference = new PluginOrderReference();
-        $config    = PluginOrderConfig::getConfig();
+        $order  = new PluginOrderOrder();
+        $config = PluginOrderConfig::getConfig();
 
-        if ($order->getFromDB($plugin_order_orders_id) && $order->canUpdateOrder() && $order->can($plugin_order_orders_id, UPDATE)) {
-            echo "<form method='post' name='order_detail_form' id='order_detail_form'  action=\""
-            . Toolbox::getItemTypeFormURL('PluginOrderOrder') . '">';
-            echo Html::hidden('plugin_order_orders_id', ['value' => $plugin_order_orders_id]);
-            echo Html::hidden('entities_id', ['value' => $order->fields['entities_id']]);
-            echo "<div class='center'>";
-            echo "<hr>";
-            echo "<h3>" . __s("Add to the order from the catalog", "order") . "</h3>";
-            echo "<table class='tab_cadre_fixe tab_order_fixed tab_order_add_items'>";
-            if ($order->fields["suppliers_id"]) {
-                echo "<tr align='center'>";
-                echo "<th>" . __s("Type") . "</th>";
-                echo "<th>" . __s("Product reference", "order") . "</th>";
-                echo "<th " . ($config->isAnalyticNatureDisplayed() ? '' : 'style="display:none;"') . ">";
-                echo __s("Analytic nature", "order");
-                echo "</th>";
-                echo "<th>" . __s("Quantity", "order") . "</th>";
-                echo "<th>" . __s("Unit price tax free", "order") . "</th>";
-                echo "<th>" . __s("VAT", "order") . "</th>";
-                echo "<th>" . __s("Discount (%)", "order") . "</th>";
-                echo "<th></th>";
-                echo"</tr>";
+        if (!$order->getFromDB($plugin_order_orders_id) || !$order->canUpdateOrder() || !$order->can($plugin_order_orders_id, UPDATE)) {
+            return;
+        }
 
-                echo "<tr align='center'>";
-                echo "<td class='tab_bg_1'>";
+        $suppliers_id = (int) $order->fields["suppliers_id"];
+        $rand         = mt_rand();
+        $free_rand    = mt_rand();
 
-                $criteria = [
-                    'SELECT' => ['r.itemtype'],
-                    'DISTINCT' => true,
-                    'FROM' => 'glpi_plugin_order_references AS r',
-                    'LEFT JOIN' => [
-                        'glpi_plugin_order_references_suppliers AS s' => [
-                            'ON' => [
-                                's' => 'plugin_order_references_id',
-                                'r' => 'id',
-                            ],
+        // Types of the catalog references of the supplier
+        $itemtypes = [];
+        if ($suppliers_id) {
+            $result = $DB->request([
+                'SELECT' => ['r.itemtype'],
+                'DISTINCT' => true,
+                'FROM' => 'glpi_plugin_order_references AS r',
+                'LEFT JOIN' => [
+                    'glpi_plugin_order_references_suppliers AS s' => [
+                        'ON' => [
+                            's' => 'plugin_order_references_id',
+                            'r' => 'id',
                         ],
                     ],
-                    'WHERE' => [
-                        's.suppliers_id' => $order->fields["suppliers_id"],
-                    ],
-                ];
-                $result = $DB->request($criteria);
-
-                $itemtypeArray = ['' => Dropdown::EMPTY_VALUE];
-                foreach ($result as $row) {
-                    $itemtype = $row['itemtype'];
-                    $type = getItemForItemtype($itemtype);
-                    $itemtypeArray[$itemtype] = $type->getTypeName();
-                }
-
-                asort($itemtypeArray);
-
-                $rand = mt_rand();
-                Dropdown::showFromArray('itemtype', $itemtypeArray, [
-                    'rand' => $rand,
-                    'width' => '100%',
-                ]);
-
-                Ajax::updateItemOnSelectEvent(
-                    'dropdown_itemtype' . $rand,
-                    'show_reference',
-                    '../ajax/dropdownReference.php',
-                    [
-                        'itemtype'     => '__VALUE__',
-                        'fieldname'    => 'plugin_order_references_id',
-                        'suppliers_id' => $order->fields["suppliers_id"],
-                        'entities_id'  => $order->fields["entities_id"],
-                        'is_recursive' => $order->fields["is_recursive"],
-                        'rand'         => $rand,
-                    ],
-                );
-                echo "</td>";
-                echo "<td class='tab_bg_1'><span id='show_reference'>";
-                Dropdown::showFromArray('plugin_order_references_id', [0 => Dropdown::EMPTY_VALUE], [
-                    'rand'  => $rand,
-                    'width' => '100%',
-                ]);
-                echo "</span></td>";
-
-                echo "<td " . ($config->isAnalyticNatureDisplayed() ? '' : 'style="display:none;"') . ">";
-                PluginOrderAnalyticnature::Dropdown(['name'  => "plugin_order_analyticnatures_id"]);
-
-                if ($config->isAnalyticNatureMandatory()) {
-                    echo " <span class='red'>*</span>";
-                }
-
-                echo "</td>";
-
-                echo "<td class='tab_bg_1'><span id='show_quantity'>";
-                echo "<input type='number' class='form-control' min='0' name='quantity' value='0' class='quantity' />";
-                echo "</span></td>";
-
-                echo "<td class='tab_bg_1'><span id='show_priceht'>";
-                echo "<input type='number' class='form-control' step='" . PLUGIN_ORDER_NUMBER_STEP . "' name='price' value='0.00' class='decimal' />";
-                echo "</span></td>";
-
-                echo "<td class='tab_bg_1'><span id='show_taxe'>";
-
-                PluginOrderOrderTax::Dropdown([
-                    'name'                => "plugin_order_ordertaxes_id",
-                    'value'               => $config->getDefaultTaxes(),
-                    'display_emptychoice' => true,
-                    'emptylabel'          => __s("No VAT", "order"),
-                ]);
-                echo "</span></td>";
-
-                echo "<td class='tab_bg_1'><span id='show_pricediscounted'>";
-                echo "<input type='number' class='form-control' min='0' step='" . PLUGIN_ORDER_NUMBER_STEP . "' name='discount'
-                            value='" . $order->fields['global_discount'] . "' class='smalldecimal' />";
-                echo "</span></td>";
-
-                echo "<td class='tab_bg_1'><span id='show_validate'>";
-                echo "<input type='submit' name='add_item' value=\"" . __s("Add") . "\" class='submit'>";
-                echo "</span></td>";
-                echo "</tr>";
-            } else {
-                echo "<tr class='tab_bg_1'><td align='center'>" . __s("Please select a supplier", "order") . "</td></tr>";
+                ],
+                'WHERE' => [
+                    's.suppliers_id' => $suppliers_id,
+                ],
+            ]);
+            foreach ($result as $row) {
+                $type = getItemForItemtype($row['itemtype']);
+                $itemtypes[$row['itemtype']] = $type !== false ? $type->getTypeName() : $row['itemtype'];
             }
 
-            echo "</table></div>";
-            Html::closeForm();
-            if ($config->useFreeReference()) {
-                echo "<form method='post' name='order_detail_form' id='order_detail_form'  action=\""
-                . Toolbox::getItemTypeFormURL('PluginOrderOrder') . '">';
-                echo Html::hidden('plugin_order_orders_id', ['value' => $plugin_order_orders_id]);
-                echo Html::hidden('entities_id', ['value' => $order->fields['entities_id']]);
-                echo "<div class='center'>";
-                echo "<hr>";
-                echo "<h3>" . __s("Add to the order free items", "order") . "</h3>";
-                echo "<table class='tab_cadre_fixe tab_order_fixed tab_order_add_items'>";
-
-                if ($order->fields["suppliers_id"]) {
-                    echo "<tr align='center'>";
-                    echo "<th>" . __s("Product name", "order") . "</th>";
-                    echo "<th>" . __s("Manufacturer") . "</th>";
-                    echo "<th " . ($config->isAnalyticNatureDisplayed() ? '' : 'style="display:none;"') . ">";
-                    echo __s("Analytic nature", "order");
-                    echo "</th>";
-                    echo "<th>" . __s("Quantity", "order") . "</th>";
-                    echo "<th>" . __s("Unit price tax free", "order") . "</th>";
-                    echo "<th>" . __s("VAT", "order") . "</th>";
-                    echo "<th>" . __s("Discount (%)", "order") . "</th>";
-                    echo "<th>" . __s("Add the reference", "order") . "</th>";
-                    echo "<th name='add_reference' style='display: none;'>" . __s("Item type") . "</th>";
-                    echo "<th name='add_reference' style='display: none;'>" . __s("Type") . "</th>";
-                    echo "<th name='add_reference' style='display: none;'>" . __s("Manufacturer's product reference", "order") . "</th>";
-                    echo "<th></th>";
-                    echo "</tr>";
-
-                    echo "<tr align='center'>";
-                    echo "<td class='tab_bg_1'>";
-                    echo Html::input('name');
-                    echo "</td>";
-
-                    echo "<td class='tab_bg_1'>";
-                    $rand = mt_rand();
-                    Manufacturer::dropdown(['rand' => $rand]);
-                    echo "</td>";
-
-                    echo "<td " . ($config->isAnalyticNatureDisplayed() ? '' : 'style="display:none;"') . ">";
-                    PluginOrderAnalyticnature::Dropdown(['name'  => "plugin_order_analyticnatures_id"]);
-
-                    if ($config->isAnalyticNatureMandatory()) {
-                        echo " <span class='red'>*</span>";
-                    }
-
-                    echo "</td>";
-
-                    echo "<td class='tab_bg_1'><span id='show_quantity'>";
-                    echo "<input type='number' class='form-control' min='0' name='quantity' value='0' class='quantity' />";
-                    echo "</span></td>";
-
-                    echo "<td class='tab_bg_1'><span id='show_priceht'>";
-                    echo "<input type='number' class='form-control' min='0' step='" . PLUGIN_ORDER_NUMBER_STEP . "' name='price' value='0.00' class='decimal' />";
-                    echo "</span></td>";
-
-                    echo "<td class='tab_bg_1'><span id='show_taxe'>";
-                    $config = PluginOrderConfig::getConfig();
-                    PluginOrderOrderTax::Dropdown([
-                        'name'                => "plugin_order_ordertaxes_id",
-                        'value'               => $config->getDefaultTaxes(),
-                        'display_emptychoice' => true,
-                        'emptylabel'          => __s("No VAT", "order"),
-                    ]);
-                    echo "</span></td>";
-
-                    echo "<td class='tab_bg_1'><span id='show_pricediscounted'>";
-                    echo "<input type='number' class='form-control' min='0' step='" . PLUGIN_ORDER_NUMBER_STEP . "' name='discount'
-                               value='" . $order->fields['global_discount'] . "' class='smalldecimal' />";
-                    echo "</span></td>";
-
-                    echo "<td class='tab_bg_1'><span id='show_addreference'>";
-
-                    echo Html::scriptBlock("function plugin_order_checkboxAction() {
-                                if ($('#addreference').is(':checked')) {
-                                    $(\"td[name='add_reference']\").each(function () {
-                                        $(this).show();
-                                    });
-                                    $(\"th[name='add_reference']\").each(function () {
-                                        $(this).show();
-                                    });
-                                } else {
-                                    $(\"td[name='add_reference']\").each(function () {
-                                        $(this).hide();
-                                    });
-                                    $(\"th[name='add_reference']\").each(function () {
-                                        $(this).hide();
-                                    });
-                                }
-
-                        };");
-                    echo "<input type='checkbox' id='addreference' data-order-add-reference name='addreference' value='0' />";
-                    echo "</span></td>";
-
-                    echo "<td class='tab_bg_1' name='add_reference' style='display: none;'><span id='show_addreference'>";
-                    $params    = [
-                        'myname'    => 'itemtype',
-                        'value'     => 'PluginOrderOther',
-                        'entity'    => $_SESSION["glpiactive_entity"],
-                        'ajax_page' => $CFG_GLPI['root_doc'] . '/plugins/order/ajax/referencespecifications.php',
-                        //                     'class'     => __CLASS__,
-                    ];
-                    $reference = new PluginOrderReference();
-                    $reference->dropdownAllItems($params);
-
-                    echo "</span></td>";
-
-                    echo "<td class='tab_bg_1' name='add_reference' style='display: none;'>";
-                    echo "<span id='show_types_id'>";
-                    $file = 'other';
-
-                    $core_typefilename   = GLPI_ROOT . "/src/" . $file . "Type.php";
-                    $plugin_typefilename = PLUGIN_ORDER_DIR . "/inc/" . strtolower($file) . "type.class.php";
-                    $itemtypeclass       = "PluginOrderOthertype";
-
-                    if (
-                        file_exists($core_typefilename)
-                        || file_exists($plugin_typefilename)
-                    ) {
-                        Dropdown::show(
-                            $itemtypeclass,
-                            ['name' => "types_id"],
-                        );
-                    }
-
-                    echo "</span>";
-                    echo "</td>";
-
-                    echo "<td class='tab_bg_1' name='add_reference' style='display: none;'>";
-                    echo Html::input('reference_code');
-                    echo "</td>";
-
-                    echo "<td class='tab_bg_1'><span id='show_validate'>";
-                    echo "<input type='submit' name='add_itemfree' value=\"" . __s("Add") . "\" class='submit'>";
-                    echo "</span></td>";
-                    echo "</tr>";
-                } else {
-                    echo "<tr class='tab_bg_1'><td align='center'>" . __s("Please select a supplier", "order") . "</td></tr>";
-                }
-
-                echo "</table></div>";
-                Html::closeForm();
-            }
+            asort($itemtypes);
         }
+
+        // Types of item of a reference created from a free item
+        $reference_itemtypes = [];
+        foreach (self::getClasses() as $class) {
+            $type = getItemForItemtype($class);
+            $reference_itemtypes[$class] = $type !== false ? $type->getTypeName() : $class;
+        }
+
+        TemplateRenderer::getInstance()->display('@order/order_item_add.html.twig', [
+            'form_url'            => Toolbox::getItemTypeFormURL(PluginOrderOrder::class),
+            'orders_id'           => (int) $plugin_order_orders_id,
+            'entities_id'         => (int) $order->fields['entities_id'],
+            'has_supplier'        => $suppliers_id > 0,
+            'use_free'            => $config->useFreeReference(),
+            'rand'                => $rand,
+            'free_rand'           => $free_rand,
+            'number_step'         => PLUGIN_ORDER_NUMBER_STEP,
+            'global_discount'     => $order->fields['global_discount'],
+            'default_tax'         => $config->getDefaultTaxes(),
+            'analytic_displayed'  => $config->isAnalyticNatureDisplayed(),
+            'analytic_mandatory'  => $config->isAnalyticNatureMandatory(),
+            'itemtypes'           => ['' => Dropdown::EMPTY_VALUE] + $itemtypes,
+            'references_html'     => Dropdown::showFromArray('plugin_order_references_id', [0 => Dropdown::EMPTY_VALUE], [
+                'rand'    => $rand,
+                'width'   => '100%',
+                'display' => false,
+            ]),
+            'itemtype_script'     => $suppliers_id ? Ajax::updateItemOnSelectEvent(
+                'dropdown_itemtype' . $rand,
+                'show_reference',
+                $CFG_GLPI['root_doc'] . '/plugins/order/ajax/dropdownReference.php',
+                [
+                    'itemtype'     => '__VALUE__',
+                    'fieldname'    => 'plugin_order_references_id',
+                    'suppliers_id' => $suppliers_id,
+                    'entities_id'  => $order->fields["entities_id"],
+                    'is_recursive' => $order->fields["is_recursive"],
+                    'rand'         => $rand,
+                ],
+                false,
+            ) : '',
+            'reference_itemtypes' => $reference_itemtypes,
+            'types_html'          => class_exists(PluginOrderOthertype::class)
+                ? PluginOrderOthertype::dropdown(['name' => 'types_id', 'rand' => $free_rand, 'display' => false])
+                : '',
+            'free_itemtype_script' => Ajax::updateItemOnSelectEvent(
+                'dropdown_itemtype' . $free_rand,
+                'show_types_id' . $free_rand,
+                $CFG_GLPI['root_doc'] . '/plugins/order/ajax/referencespecifications.php',
+                [
+                    'itemtype'        => '__VALUE__',
+                    'field'           => 'types_id',
+                    'entity_restrict' => $_SESSION["glpiactive_entity"],
+                ],
+                false,
+            ),
+        ]);
     }
 
     public function prepareInputForAdd($input)
@@ -1237,7 +1055,7 @@ class PluginOrderOrder_Item extends CommonDBRelation // phpcs:ignore
             $entry['id'] = $data['IDD'];
             $entry['id_showed'] = "<a href='" . Toolbox::getItemTypeFormURL('PluginOrderOrder_Item')
                     . "?id=" . $data['IDD'] . "'>" . $data['IDD'] . "</a>&nbsp;"
-                    . Html::showToolTip($data['comment'], ['display' => false]);
+                    . Html::showToolTip(htmlescape((string) $data['comment']), ['display' => false]);
 
             // Reference
             $entry['reference'] = Html::hidden(
@@ -1491,115 +1309,46 @@ class PluginOrderOrder_Item extends CommonDBRelation // phpcs:ignore
     public function showForm($ID, $options = [])
     {
         $this->initForm($ID, $options);
-        $this->showFormHeader($options);
 
         $order_order = new PluginOrderOrder();
         $order_order->getFromDB($this->fields['plugin_order_orders_id']);
 
-        if ($this->fields['itemtype'] == 'PluginOrderReferenceFree') {
-            $order_reference = new PluginOrderReferenceFree();
-            $order_reference->getFromDB($this->fields["plugin_order_references_id"]);
-        } else {
-            $order_reference = new PluginOrderReference();
-            $order_reference->getFromDB($this->fields["plugin_order_references_id"]);
-        }
+        $is_free = $this->fields['itemtype'] == 'PluginOrderReferenceFree';
+        $order_reference = $is_free ? new PluginOrderReferenceFree() : new PluginOrderReference();
+        $order_reference->getFromDB($this->fields["plugin_order_references_id"]);
 
         $canedit         = $order_order->can($this->fields['plugin_order_orders_id'], UPDATE)
                           && $order_order->canUpdateOrder() && !$order_order->isCanceled();
         $canedit_comment = $order_order->can($this->fields['plugin_order_orders_id'], UPDATE)
                           && !$order_order->isCanceled();
 
-        echo Html::hidden(
-            'plugin_order_orders_id',
-            ['value' => $this->fields['plugin_order_orders_id']],
-        );
-
-        echo "<tr class='tab_bg_1'>";
-
-        echo "<td>" . __s("Order", "order") . ": </td>";
-        echo "<td>";
-        echo $order_order->getLink();
-        echo "</td>";
-
-        echo "<td>" . __s("Reference") . ": </td>";
-        echo "<td>";
-        if ($this->fields['itemtype'] == 'PluginOrderReferenceFree') {
-            echo htmlescape($order_reference->fields["name"]);
+        if ($is_free || !$order_reference instanceof PluginOrderReference) {
+            $reference_html = htmlescape($order_reference->fields["name"] ?? '');
         } else {
-            $data         = [];
-            $data["id"]   = $this->fields["plugin_order_references_id"];
-            $data["name"] = $order_reference->fields["name"];
-            echo $order_reference->getReceptionReferenceLink($data);
+            $reference_html = $order_reference->getReceptionReferenceLink([
+                'id'   => $this->fields["plugin_order_references_id"],
+                'name' => $order_reference->fields["name"] ?? '',
+            ]);
         }
 
-        echo "</td>";
+        // A line is deleted from the order, not from this form
+        $options['canedit'] = $canedit || $canedit_comment;
+        $options['candel']  = false;
 
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1'>";
-        echo "<td>" . __s("Unit price tax free", "order") . ": </td>";
-        if ($canedit) {
-            echo "<td><input type='number' class='form-control' min='0' step='" . PLUGIN_ORDER_NUMBER_STEP . "' name='price_taxfree' value='" . $this->fields['price_taxfree'] . "' class='decimal'>";
-        } else {
-            echo "<td>" . Html::formatNumber($this->fields['price_taxfree']) . "</td>";
-        }
-
-        echo "<td>" . __s("VAT", "order") . ": </td>";
-        echo "<td>";
-        if ($canedit) {
-            PluginOrderOrderTax::Dropdown(['value' => $this->fields['plugin_order_ordertaxes_id']]);
-        } else {
-            echo Dropdown::getDropdownName(
-                'glpi_plugin_order_ordertaxes',
-                $this->fields['plugin_order_ordertaxes_id'],
-            );
-        }
-
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1'>";
-        echo "<td>" . __s("Discount (%)", "order") . ": </td>";
-        if ($canedit) {
-            echo "<td><input type='number' class='form-control' min='0' step='" . PLUGIN_ORDER_NUMBER_STEP . "' name='discount'
-                          value='" . $this->fields['discount'] . "' class='decimal'>";
-        } else {
-            echo "<td>" . Html::formatNumber($this->fields['discount']) . "</td>";
-        }
-
-        echo "<td>" . __s("Discounted price tax free", "order") . ": </td>";
-        echo "<td>" . Html::formatNumber($this->fields['price_discounted']) . "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1'>";
-        echo "<td>" . __s("Price ATI", "order") . ": </td>";
-        echo "<td>" . Html::formatNumber($this->fields['price_ati']) . "</td>";
-
-        echo "<td>" . __s("Status") . ": </td>";
-        echo "<td>";
-        echo Dropdown::getDropdownName(
-            'glpi_plugin_order_deliverystates',
-            $this->fields['plugin_order_deliverystates_id'],
-        );
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1'><td>";
-
-        //comments of order
-        echo __s("Description") . ":  </td>";
-        echo "<td colspan='3'>";
-        if ($canedit_comment) {
-            echo "<textarea cols='50' rows='4' name='comment'>" . htmlescape($this->fields["comment"]) . "</textarea>";
-        } else {
-            echo htmlescape($this->fields['comment']);
-        }
-
-        echo "</td></tr>";
-
-        $this->showFormButtons([
-            'canedit' => ($canedit || $canedit_comment),
-            'candel' => $canedit,
+        TemplateRenderer::getInstance()->display('@order/order_item_form.html.twig', [
+            'item'             => $this,
+            'params'           => $options,
+            'order_link'       => $order_order->getLink(),
+            'reference_html'   => $reference_html,
+            'canedit'          => $canedit,
+            'canedit_comment'  => $canedit_comment,
+            'number_step'      => PLUGIN_ORDER_NUMBER_STEP,
+            'price_taxfree'    => Html::formatNumber($this->fields['price_taxfree']),
+            'tax'              => Dropdown::getDropdownName('glpi_plugin_order_ordertaxes', (int) $this->fields['plugin_order_ordertaxes_id']),
+            'discount'         => Html::formatNumber($this->fields['discount']),
+            'price_discounted' => Html::formatNumber($this->fields['price_discounted']),
+            'price_ati'        => Html::formatNumber($this->fields['price_ati']),
+            'deliverystate'    => Dropdown::getDropdownName('glpi_plugin_order_deliverystates', (int) $this->fields['plugin_order_deliverystates_id']),
         ]);
 
         return true;
@@ -1639,78 +1388,54 @@ class PluginOrderOrder_Item extends CommonDBRelation // phpcs:ignore
         /** @var DBmysql $DB */
         global $DB;
 
-        echo "<table class='tab_cadre_fixe'>";
-        echo "<tr class='tab_bg_1'><th colspan='2'>" . __s("Bills", "order") . "</th></tr>";
-        echo "<tr class='tab_bg_1'><td class='center'>" . __s("Payment status", "order") . ": </td>";
-        echo "<td>";
-        echo PluginOrderBillState::getState($order->fields['plugin_order_billstates_id']);
-        echo "</td></tr></table>";
-
-        $table = self::getTable();
-        if (
-            countElementsInTable(
-                $table,
-                ['WHERE' => ['plugin_order_orders_id' => $order->getID()],
-                    'GROUPBY' => 'plugin_order_bills_id',
-                ],
-            )
-        ) {
-            echo "<table class='tab_cadre_fixe'>";
-            echo "<tr class='tab_bg_1'><th>" . __s("Name") . "</th>";
-            echo "<th>" . __s("Status") . "</th>";
-            echo "<th>" . __s("Value") . "</th>";
-            echo "<th>" . __s("Paid value", "order") . "</th></tr>";
-
-            $bill = new PluginOrderBill();
-
-            $query = [
-                'FROM' => $table,
-                'WHERE' => [
-                    'plugin_order_orders_id' => $order->getID(),
-                ],
-                'GROUPBY' => 'plugin_order_bills_id',
-            ];
-
-            foreach ($DB->request($query) as $item) {
-                if (
-                    isset($item['plugin_order_bills_id'])
-                    && $item['plugin_order_bills_id']
-                ) {
-                    echo "<tr class='tab_bg_1'><td class='center'>";
-                    if ($bill->can($item['plugin_order_bills_id'], READ)) {
-                        echo "<td><a href='" . $bill->getLinkURL() . "'>" . $bill->getName() . "</a></td>";
-                    } else {
-                        echo "<td>" . $bill->getName() . "</td>";
-                    }
-
-                    echo "</td>";
-                    echo "<td>";
-                    echo Dropdown::getDropdownName(
-                        PluginOrderBillState::getTable(),
-                        $bill->fields['plugin_order_billstates_id'],
-                    );
-                    echo "</td></tr>";
-                }
+        // Bills of the lines of the order
+        $bills = [];
+        $bill  = new PluginOrderBill();
+        $query = [
+            'SELECT'   => ['plugin_order_bills_id'],
+            'DISTINCT' => true,
+            'FROM'     => self::getTable(),
+            'WHERE'    => [
+                'plugin_order_orders_id' => $order->getID(),
+                'plugin_order_bills_id'  => ['>', 0],
+            ],
+        ];
+        foreach ($DB->request($query) as $row) {
+            if (!$bill->getFromDB((int) $row['plugin_order_bills_id'])) {
+                continue;
             }
 
-            echo "</tr></table>";
+            $paid    = $bill->fields['plugin_order_billstates_id'] == PluginOrderBillState::PAID;
+            $bills[] = [
+                'name'  => $bill->can($bill->getID(), READ) ? $bill->getLink() : htmlescape($bill->getName()),
+                'state' => htmlescape(Dropdown::getDropdownName(
+                    PluginOrderBillState::getTable(),
+                    (int) $bill->fields['plugin_order_billstates_id'],
+                )),
+                'value' => Html::formatNumber($bill->fields['value']),
+                'paid'  => Html::formatNumber($paid ? $bill->fields['value'] : 0),
+            ];
         }
 
         //Can write orders, and order is not already paid
         $canedit = $order->can($order->getID(), UPDATE)
                  && !$order->isPaid() && !$order->isCanceled();
 
-        $iterator_ref = self::queryBillsItems($order->getID(), 'glpi_plugin_order_references');
-        foreach ($iterator_ref as $data_ref) {
-            self::showBillsItemsDetail($data_ref, $iterator_ref, $canedit, $order, 'glpi_plugin_order_references');
+        $groups = PluginOrderBill::getOrderGroups($order);
+        foreach ($groups as &$group) {
+            $group['actions'] = $canedit ? $this->dropdownBillItemsActions($order->getID(), false) : '';
         }
 
-        $iterator_reffree = self::queryBillsItems($order->getID(), 'glpi_plugin_order_referencefrees');
-        foreach ($iterator_reffree as $data_reffree) {
-            self::showBillsItemsDetail($data_reffree, $iterator_reffree, $canedit, $order, 'glpi_plugin_order_referencefrees');
-        }
+        unset($group);
 
-        echo "<br>";
+        TemplateRenderer::getInstance()->display('@order/order_bills.html.twig', [
+            'payment_state' => PluginOrderBillState::getState($order->fields['plugin_order_billstates_id']),
+            'bills'         => $bills,
+            'groups'        => $groups,
+            'canedit'       => $canedit,
+            'orders_id'     => $order->getID(),
+            'form_url'      => Toolbox::getItemTypeFormURL(PluginOrderBill::class),
+        ]);
     }
 
     public static function queryBillsItems($ID, $table)
@@ -1744,188 +1469,68 @@ class PluginOrderOrder_Item extends CommonDBRelation // phpcs:ignore
         return $DB->request($criteria);
     }
 
-    private function getBillsTabDropdownName(string $table, int $id): string
-    {
-        return $this->bills_tab_cache[$table][$id] ??= Dropdown::getDropdownName($table, $id);
-    }
-
+    /**
+     * Lines of a reference of an order, to bill them (tab "Bills" of an order)
+     *
+     * @param array            $data_ref   the reference (queryBillsItems())
+     * @param iterable         $result_ref all the references of the order
+     * @param bool             $canedit    the lines may be billed
+     * @param PluginOrderOrder $order      the order
+     * @param string           $table      table of the reference (catalog or free)
+     */
     public function showBillsItemsDetail($data_ref, $result_ref, $canedit, $order, $table)
     {
-        /** @var \DBmysql $DB */
-        /** @var array $CFG_GLPI */
-        global $DB, $CFG_GLPI;
-
-        $reference = new PluginOrderReference();
-        $rand      = mt_rand();
-
-        echo "<table class='tab_cadre_fixe'>";
-        if (count($result_ref) === 0) {
-            echo "<tr><th>" . __s("No item to take delivery of", "order") . "</th></tr></table></div>";
-        } else {
-            $itemtype = $data_ref["itemtype"];
-            $item     = getItemForItemtype($itemtype);
-            echo "<tr><th><ul class='list-unstyled'><li>";
-            echo sprintf("<a href='#' data-order-show-div='generation%d' data-order-show-img='generation_img%d'>", $rand, $rand);
-            echo sprintf("<img alt='' name='generation_img%d' src=\"", $rand) . $CFG_GLPI['root_doc'] . '/pics/plus.png">';
-            echo "</a>";
-            echo "</li></ul></th>";
-            echo "<th>" . __s("Assets") . "</th>";
-            echo "<th>" . __s("Manufacturer") . "</th>";
-            echo "<th>" . __s("Product reference", "order") . "</th>";
-            echo "</tr>";
-
-            echo "<tr class='tab_bg_1 center'>";
-            echo "<td></td>";
-            echo "<td align='center'>" . $item->getTypeName() . "</td>";
-
-            //Entity
-            echo "<td align='center'>";
-            echo Dropdown::getDropdownName('glpi_entities', $this->getEntityID());
-            echo "</td>";
-            if ($table == 'glpi_plugin_order_referencefrees') {
-                echo "<td>" . $data_ref['name'] . "</td>";
-            } else {
-                echo "<td>" . $reference->getReceptionReferenceLink($data_ref) . "</td>";
-            }
-
-            echo "</tr></table>";
-
-            echo sprintf("<div class='center' id='generation%d' style='display:none'>", $rand);
-            echo sprintf("<form method='post' name='bills_form%d' id='bills_form%d'  ", $rand, $rand)
-              . "action='" . Toolbox::getItemTypeFormURL('PluginOrderBill') . "'>";
-
-            echo Html::hidden('plugin_order_orders_id', ['value' => $order->getID()]);
-            echo "<table class='tab_cadre_fixe'>";
-
-            echo "<th></th>";
-            echo "<th>" . __s("Reference") . "</th>";
-            echo "<th>" . __s("Type") . "</th>";
-            echo "<th>" . __s("Model") . "</th>";
-            echo "<th>" . __s("Bill", "order") . "</th>";
-            echo "<th>" . __s("Bill status", "order") . "</th>";
-            echo "</tr>";
-
-            $iterator = $this->queryBills($order->getID(), $data_ref['id'], $table);
-            foreach ($iterator as $data) {
-                echo "<tr class='tab_bg_1'>";
-                if ($canedit) {
-                    echo "<td width='10'>";
-                    $sel = "";
-                    if (
-                        isset($_POST['select'])
-                        && (
-                            is_string($_POST['select'])
-                            && $_POST['select'] == 'all'
-                            || (
-                                is_array($_POST['select'])
-                                && isset($_POST['select']['all'])
-                            )
-                        )
-                    ) {
-                        $sel = "checked";
-                    }
-
-                    echo "<input type='checkbox' name='item[" . $data["IDD"] . sprintf("]' value='1' %s>", $sel);
-                    echo Html::hidden('plugin_order_orders_id', ['value' => $order->getID()]);
-                    echo "</td>";
-                }
-
-                //Reference
-                echo "<td align='center'>";
-                if ($table == 'glpi_plugin_order_referencefrees') {
-                    echo $data['name'];
-                } else {
-                    echo $reference->getReceptionReferenceLink($data);
-                }
-
-                echo "</td>";
-
-                //Type
-                echo "<td align='center'>";
-                if (file_exists(GLPI_ROOT . "/src/" . $data["itemtype"] . "Type.php")) {
-                    echo $this->getBillsTabDropdownName(
-                        getTableForItemType($data["itemtype"] . "Type"),
-                        (int) $data["types_id"],
-                    );
-                }
-
-                echo "</td>";
-                //Model
-                echo "<td align='center'>";
-                if (file_exists(GLPI_ROOT . "/src/" . $data["itemtype"] . "Model.php")) {
-                    echo $this->getBillsTabDropdownName(
-                        getTableForItemType($data["itemtype"] . "Model"),
-                        (int) $data["models_id"],
-                    );
-                }
-
-                echo "<td align='center'>";
-                if ($data["plugin_order_bills_id"] > 0) {
-                    $bills_id = (int) $data['plugin_order_bills_id'];
-                    if (!isset($this->bills_tab_cache[PluginOrderBill::class][$bills_id])) {
-                        $bill = new PluginOrderBill();
-                        if ($bill->can($bills_id, READ)) {
-                            $this->bills_tab_cache[PluginOrderBill::class][$bills_id] = "<a href='" . $bill->getLinkURL() . "'>" . $bill->getName() . "</a>";
-                        } else {
-                            $this->bills_tab_cache[PluginOrderBill::class][$bills_id] = $bill->getName();
-                        }
-                    }
-
-                    echo $this->bills_tab_cache[PluginOrderBill::class][$bills_id];
-                }
-
-                echo "</td>";
-                echo "<td align='center'>";
-                echo $this->getBillsTabDropdownName(
-                    getTableForItemType('PluginOrderBillState'),
-                    (int) $data['plugin_order_billstates_id'],
-                );
-                echo "</td>";
-                echo "</tr>";
-            }
+        $groups = [];
+        if (count($result_ref) > 0) {
+            $group            = PluginOrderBill::getOrderGroup($order, $data_ref, $table);
+            $group['actions'] = $canedit ? $this->dropdownBillItemsActions($order->getID(), false) : '';
+            $groups[]         = $group;
         }
 
-        echo "</table>";
-        if ($canedit) {
-            echo "<div class='center'>";
-            echo "<table width='950px' class='tab_cadre_fixe left'>";
-            echo "<tr><td><i class='fas fa-level-up-alt fa-flip-horizontal fa-lg mx-2'></i></td><td class='center'>";
-            echo sprintf("<a data-order-mark-checkboxes='bills_form%d' href='#'>", $rand)
-              . __s("Check all") . "</a></td>";
-
-            echo "<td>/</td><td class='center'>";
-            echo sprintf("<a data-order-unmark-checkboxes='bills_form%d' href='#'>", $rand)
-              . __s("Uncheck all") . "</a>";
-            echo "</td><td align='left' width='80%'>";
-            echo Html::hidden('plugin_order_orders_id', ['value' => $order->getID()]);
-            $this->dropdownBillItemsActions($order->getID());
-            echo "</td>";
-            echo "</table>";
-            echo "</div>";
-        }
-
-        Html::closeForm();
+        TemplateRenderer::getInstance()->display('@order/bill_orders.html.twig', [
+            'groups'    => $groups,
+            'canedit'   => $canedit,
+            'orders_id' => $order->getID(),
+            'form_url'  => Toolbox::getItemTypeFormURL(PluginOrderBill::class),
+        ]);
     }
 
-    public function dropdownBillItemsActions($orders_id)
+    /**
+     * Actions on the selected lines of an order: billing, whose bill and bill status
+     * ajax/billactions.php shows once chosen
+     *
+     * @param bool $display false to return the HTML instead of printing it
+     *
+     * @return string|null
+     */
+    public function dropdownBillItemsActions($orders_id, bool $display = true)
     {
         /** @var array $CFG_GLPI */
         global $CFG_GLPI;
 
         $action['']     = Dropdown::EMPTY_VALUE;
-        $action['bill'] = __s("Bill", "order");
-        $rand           = Dropdown::showFromArray('chooseAction', $action);
+        $action['bill'] = __("Bill", "order");
+        $rand           = mt_rand();
 
-        Ajax::updateItemOnSelectEvent(
-            'dropdown_chooseAction' . $rand,
-            'show_billsActions' . $rand,
-            $CFG_GLPI['root_doc'] . "/plugins/order/ajax/billactions.php",
-            [
-                'action'                 => '__VALUE__',
-                'plugin_order_orders_id' => $orders_id,
-            ],
-        );
-        echo sprintf("<span id='show_billsActions%s'>&nbsp;</span>", $rand);
+        $html = Dropdown::showFromArray('chooseAction', $action, ['rand' => $rand, 'display' => false])
+            . Ajax::updateItemOnSelectEvent(
+                'dropdown_chooseAction' . $rand,
+                'show_billsActions' . $rand,
+                $CFG_GLPI['root_doc'] . "/plugins/order/ajax/billactions.php",
+                [
+                    'action'                 => '__VALUE__',
+                    'plugin_order_orders_id' => $orders_id,
+                ],
+                false,
+            )
+            . sprintf("<span id='show_billsActions%s'>&nbsp;</span>", $rand);
+
+        if (!$display) {
+            return $html;
+        }
+
+        echo $html;
+        return null;
     }
 
 

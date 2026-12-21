@@ -1,0 +1,80 @@
+{#
+ # -------------------------------------------------------------------------
+ # Order plugin for GLPI
+ # -------------------------------------------------------------------------
+ #
+ # LICENSE
+ #
+ # This file is part of Order.
+ #
+ # Order is free software; you can redistribute it and/or modify
+ # it under the terms of the GNU General Public License as published by
+ # the Free Software Foundation; either version 3 of the License, or
+ # (at your option) any later version.
+ #
+ # Order is distributed in the hope that it will be useful,
+ # but WITHOUT ANY WARRANTY; without even the implied warranty of
+ # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ # GNU General Public License for more details.
+ #
+ # You should have received a copy of the GNU General Public License
+ # along with Order. If not, see <http://www.gnu.org/licenses/>.
+ # -------------------------------------------------------------------------
+ # @copyright Copyright (C) 2009-2023 by Order plugin team.
+ # @license   GPLv3 https://www.gnu.org/licenses/gpl-3.0.html
+ # @link      https://github.com/pluginsGLPI/order
+ # -------------------------------------------------------------------------
+ #}
+
+{#
+ # Delivery of an order line (PluginOrderReception::showForm()), saved by
+ # front/reception.form.php.
+ #
+ # Expected context:
+ #  - item, params:   see generic_show_form.html.twig
+ #  - orders_id:      the order of the line
+ #  - reference_html: the reference of the line, a link when it may be viewed
+ #  - canedit:        the delivery may be edited, else only shown
+ #  - delivery_date, deliverystate, bill: the values shown when they may not be edited
+ #  - bill_editable:  the bill may be chosen
+ #  - bill_visible:   the bill may be viewed
+ #}
+
+{% extends 'generic_show_form.html.twig' %}
+{% import 'components/form/fields_macros.html.twig' as fields %}
+
+{% block form_fields %}
+    {{ fields.hiddenField('plugin_order_orders_id', orders_id) }}
+
+    {{ fields.htmlField('reference', reference_html, __('Reference')) }}
+    {{ fields.dropdownYesNo('states_id', item.fields['states_id'], __('Taken delivery', 'order')) }}
+
+    {% if canedit %}
+        {{ fields.textField('delivery_number', item.fields['delivery_number'], __('Delivery form')) }}
+        {{ fields.dateField('delivery_date', item.fields['delivery_date'], __('Delivery date'), {
+            maybeempty: true,
+            clearable: true,
+        }) }}
+        {{ fields.dropdownField('PluginOrderDeliverystate', 'plugin_order_deliverystates_id', item.fields['plugin_order_deliverystates_id'], __('Delivery status', 'order')) }}
+    {% else %}
+        {{ fields.htmlField('delivery_number', item.fields['delivery_number']|e, __('Delivery form')) }}
+        {{ fields.htmlField('delivery_date', delivery_date|e, __('Delivery date')) }}
+        {{ fields.htmlField('plugin_order_deliverystates_id', deliverystate|e, __('Delivery status', 'order')) }}
+    {% endif %}
+
+    {% if bill_editable %}
+        {{ fields.dropdownField('PluginOrderBill', 'plugin_order_bills_id', item.fields['plugin_order_bills_id'], __('Bill', 'order')) }}
+    {% elseif bill_visible %}
+        {{ fields.htmlField('plugin_order_bills_id', bill|e, __('Bill', 'order')) }}
+    {% endif %}
+
+    {% if canedit %}
+        {{ fields.textareaField('delivery_comment', item.fields['delivery_comment'], __('Comments'), {
+            full_width: true,
+        }) }}
+    {% else %}
+        {{ fields.htmlField('delivery_comment', item.fields['delivery_comment']|e|nl2br, __('Comments'), {
+            full_width: true,
+        }) }}
+    {% endif %}
+{% endblock %}

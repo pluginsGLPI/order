@@ -28,50 +28,48 @@
  * -------------------------------------------------------------------------
  */
 
+use Glpi\Application\View\TemplateRenderer;
+
 use function Safe\preg_match;
-
-/** @file
-* @brief
-*/
-
-
 
 header("Content-Type: text/html; charset=UTF-8");
 Html::header_nocache();
 Session::checkLoginUser();
 
 if (isset($_POST['name'])) {
-    $step = 1;
-    if (!isset($_REQUEST['force_integer'])) {
-        $step = isset($_REQUEST['step']) ? (float) $_REQUEST['step'] : PLUGIN_ORDER_NUMBER_STEP;
-    }
+    $force_integer = !empty($_POST['force_integer']);
 
-    $class = "";
-    if (isset($_REQUEST['class'])) {
-        $class = "class='" . $_REQUEST['class'] . "'";
+    $step = 1;
+    if (!$force_integer) {
+        $step = isset($_POST['step']) ? (float) $_POST['step'] : PLUGIN_ORDER_NUMBER_STEP;
     }
 
     $min = 0;
-    if (isset($_REQUEST['min'])) {
-        $min = empty($_REQUEST['force_integer']) ? (float) $_REQUEST['min'] : (int) $_REQUEST['min'];
+    if (isset($_POST['min'])) {
+        $min = $force_integer ? (int) $_POST['min'] : (float) $_POST['min'];
     }
 
-    $data = htmlescape(rawurldecode(stripslashes((string) $_POST["data"])));
+    $max = null;
+    if (isset($_POST['max']) && is_numeric($_POST['max'])) {
+        $max = $force_integer ? (int) $_POST['max'] : (float) $_POST['max'];
+    }
 
-    // Validation et fallback
-    $name  = preg_match('/^[a-zA-Z0-9_\-]+$/', $_POST['name']) !== 0 ? $_POST['name'] : 'default_name';
+    $class = 'form-control';
+    if (is_string($_POST['class'] ?? null) && preg_match('/^[a-zA-Z0-9_\- ]+$/', $_POST['class']) === 1) {
+        $class = $_POST['class'];
+    }
 
-    // Ces variables existent déjà et ne sont pas null, donc pas besoin de ??=
-    $value = $data;
+    // Plain names (quantity) and line names (detail_price_taxfree[12])
+    $name = is_string($_POST['name']) && preg_match('/^[a-zA-Z0-9_\-]+(\[[a-zA-Z0-9_\-]*\])*$/', $_POST['name']) === 1
+        ? $_POST['name']
+        : 'default_name';
 
-    // Échappement pour HTML (caster les nombres en string)
-    $name  = htmlspecialchars((string) $name, ENT_QUOTES, 'UTF-8');
-    $value = htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
-    $step  = htmlspecialchars((string) $step, ENT_QUOTES, 'UTF-8');
-    $min   = htmlspecialchars((string) $min, ENT_QUOTES, 'UTF-8');
-    $class = htmlspecialchars($class, ENT_QUOTES, 'UTF-8');
-
-    // Affichage
-    echo sprintf("<input type='number' class='form-control' step='%s' min='%s' name='%s' value='%s' %s>", $step, $min, $name, $value, $class);
-
+    TemplateRenderer::getInstance()->display('@order/input_number.html.twig', [
+        'class' => $class,
+        'step'  => $step,
+        'min'   => $min,
+        'max'   => $max,
+        'name'  => $name,
+        'value' => is_scalar($_POST['data'] ?? null) ? (string) $_POST['data'] : '',
+    ]);
 }

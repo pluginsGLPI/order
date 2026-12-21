@@ -1,0 +1,64 @@
+{#
+ # -------------------------------------------------------------------------
+ # Order plugin for GLPI
+ # -------------------------------------------------------------------------
+ #
+ # LICENSE
+ #
+ # This file is part of Order.
+ #
+ # Order is free software; you can redistribute it and/or modify
+ # it under the terms of the GNU General Public License as published by
+ # the Free Software Foundation; either version 3 of the License, or
+ # (at your option) any later version.
+ #
+ # Order is distributed in the hope that it will be useful,
+ # but WITHOUT ANY WARRANTY; without even the implied warranty of
+ # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ # GNU General Public License for more details.
+ #
+ # You should have received a copy of the GNU General Public License
+ # along with Order. If not, see <http://www.gnu.org/licenses/>.
+ # -------------------------------------------------------------------------
+ # @copyright Copyright (C) 2009-2023 by Order plugin team.
+ # @license   GPLv3 https://www.gnu.org/licenses/gpl-3.0.html
+ # @link      https://github.com/pluginsGLPI/order
+ # -------------------------------------------------------------------------
+ #}
+
+{#
+ # Supplier of a product reference (PluginOrderReference_Supplier::showForm()), in the generic
+ # form of GLPI: the supplier, its product reference and unit price tax free.
+ #
+ # Expected context:
+ #  - item, params:   see generic_show_form.html.twig (params.entities_id: entity of the reference)
+ #  - references_id:  the product reference
+ #  - is_recursive:   the reference is recursive
+ #  - entities_id:    its entity, the suppliers offered
+ #  - supplier_html:  the supplier of an existing link, escaped HTML; null for a new one
+ #  - used:           suppliers already linked to the reference, left out of the list
+ #  - number_step:    step of the price
+ #}
+
+{% extends 'generic_show_form.html.twig' %}
+{% import 'components/form/fields_macros.html.twig' as fields %}
+
+{% block form_fields %}
+    {{ fields.hiddenField('plugin_order_references_id', references_id) }}
+    {{ fields.hiddenField('is_recursive', is_recursive) }}
+
+    {% if supplier_html is not null %}
+        {{ fields.htmlField('_supplier', supplier_html, __('Supplier')) }}
+    {% else %}
+        {{ fields.dropdownField('Supplier', 'suppliers_id', 0, __('Supplier'), {
+            used: used,
+            entity: entities_id,
+            required: true,
+        }) }}
+    {% endif %}
+    {{ fields.textField('reference_code', item.fields['reference_code'], __("Manufacturer's product reference", 'order')) }}
+    {{ fields.numberField('price_taxfree', item.fields['price_taxfree'], __('Unit price tax free', 'order'), {
+        step: number_step,
+        min: 0,
+    }) }}
+{% endblock %}

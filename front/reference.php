@@ -28,11 +28,13 @@
  * -------------------------------------------------------------------------
  */
 
-/** @var array $CFG_GLPI */
-global $CFG_GLPI;
-
+use Glpi\Exception\Http\AccessDeniedHttpException;
 
 Session::checkLoginUser();
+
+if (!PluginOrderReference::canView()) {
+    throw new AccessDeniedHttpException();
+}
 
 Html::header(
     PluginOrderReference::getTypeName(),
@@ -42,12 +44,6 @@ Html::header(
     "references",
 );
 
-if (PluginOrderReference::canView()) {
-    Search::show("PluginOrderReference");
-} else {
-    echo "<div class='center'><br><br><img src=\""
-      . $CFG_GLPI["root_doc"] . '/pics/warning.png" alt="warning"><br><br>';
-    echo "<b>" . __s("Access denied") . "</b></div>";
-}
+Search::show("PluginOrderReference");
 
 Html::footer();

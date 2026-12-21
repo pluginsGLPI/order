@@ -85,7 +85,7 @@ function selectNItems(container_id, select_id) {
         return;
     }
     var checked = 0;
-    var selector = "#" + container_id + " input[type='checkbox'][name^='item[PluginOrderLink]']";
+    var selector = "#" + container_id + " input[type='checkbox'][name^='item[']";
     var checkboxes = document.querySelectorAll(selector);
     checkboxes.forEach(function(checkbox) {
         checkbox.checked = false;
@@ -98,13 +98,15 @@ function selectNItems(container_id, select_id) {
     });
 }
 
-$(document).on('click', '[data-order-add-reference]', function () {
-    plugin_order_checkboxAction();
-});
-
-$(document).on('click', '[data-order-bulk-reception]', function (e) {
-    e.preventDefault();
-    window[$(this).attr('data-order-bulk-reception')]();
+// "Add the reference" of a free item: shows the fields of the reference to create
+document.addEventListener('change', (e) => {
+    const checkbox = e.target.closest('[data-order-add-reference]');
+    if (checkbox === null || checkbox.form === null) {
+        return;
+    }
+    checkbox.form.querySelectorAll('[data-order-reference-fields]').forEach((fields) => {
+        fields.classList.toggle('d-none', !checkbox.checked);
+    });
 });
 
 $(document).on('click', '[data-order-toggle-table]', function () {

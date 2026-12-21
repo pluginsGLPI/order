@@ -41,6 +41,12 @@ class PluginOrderOthertype extends CommonDropdown
     }
 
 
+    public static function getIcon()
+    {
+        return 'ti ti-category';
+    }
+
+
     public static function install(Migration $migration)
     {
         /** @var DBmysql $DB */

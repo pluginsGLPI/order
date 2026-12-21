@@ -29,10 +29,14 @@
  */
 
 Session::checkLoginUser();
+// The configuration is read and saved by the administrators of GLPI only, the save included
+Session::checkRight(Config::$rightname, UPDATE);
 
 $config = new PluginOrderConfig();
 
 if (isset($_POST["update"])) {
+    // A single configuration row: each tab posts its own fields only
+    $_POST['id'] = 1;
     $config->update($_POST);
     //Update singelton
     PluginOrderConfig::getConfig(true);
@@ -40,8 +44,7 @@ if (isset($_POST["update"])) {
 } else {
     Html::header(__s("Orders", "order"), $_SERVER['PHP_SELF'], "management", "PluginOrderMenu", "order");
 
-    Session::checkRight(Config::$rightname, UPDATE);
-    $config->showForm(1);
+    $config->display(['id' => 1]);
 
     Html::footer();
 }

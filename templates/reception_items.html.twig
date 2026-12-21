@@ -1,0 +1,192 @@
+{#
+ # -------------------------------------------------------------------------
+ # Order plugin for GLPI
+ # -------------------------------------------------------------------------
+ #
+ # LICENSE
+ #
+ # This file is part of Order.
+ #
+ # Order is free software; you can redistribute it and/or modify
+ # it under the terms of the GNU General Public License as published by
+ # the Free Software Foundation; either version 3 of the License, or
+ # (at your option) any later version.
+ #
+ # Order is distributed in the hope that it will be useful,
+ # but WITHOUT ANY WARRANTY; without even the implied warranty of
+ # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ # GNU General Public License for more details.
+ #
+ # You should have received a copy of the GNU General Public License
+ # along with Order. If not, see <http://www.gnu.org/licenses/>.
+ # -------------------------------------------------------------------------
+ # @copyright Copyright (C) 2009-2023 by Order plugin team.
+ # @license   GPLv3 https://www.gnu.org/licenses/gpl-3.0.html
+ # @link      https://github.com/pluginsGLPI/order
+ # -------------------------------------------------------------------------
+ #}
+
+{#
+ # Delivery of a reference of an order (PluginOrderReception::showOrderReceptionItem()): its
+ # summary, and folded below it the bulk delivery and its lines with the massive actions.
+ #
+ # Expected context:
+ #  - numref:         number of references of the order, 0 shows that nothing is to deliver
+ #  - rand:           unique suffix of the reference
+ #  - item_type_name, manufacturer, reference_html: the reference (reference_html is HTML)
+ #  - delivered, total: delivered quantity of the reference, out of its ordered quantity
+ #  - show_id:        the ID of the lines is shown (not for licenses)
+ #  - candeliver:     items may be delivered
+ #  - canmassive:     the massive actions are offered
+ #  - container:      id of the massive actions form
+ #  - massive_params: parameters of Html::showMassiveActions()
+ #  - rows:           list of {id, checkable, tooltip, reference, status, url, entity,
+ #                    delivery_date, delivery_number, deliverystate, hidden}
+ #                    (tooltip, reference and status are HTML)
+ #  - bulk:           context of reception_bulk_form.html.twig, null when not offered
+ #}
+
+{% if numref == 0 %}
+    <div class="alert alert-info">
+        {{ __('No item to take delivery of', 'order') }}
+    </div>
+{% else %}
+    {% set details_id = 'reception' ~ rand %}
+    <div class="card mb-3">
+        <div class="table-responsive">
+            <table class="table card-table mb-0">
+                <thead>
+                    <tr>
+                        <th class="w-1"></th>
+                        <th>{{ __('Assets') }}</th>
+                        <th>{{ __('Manufacturer') }}</th>
+                        <th>{{ __('Product reference', 'order') }}</th>
+                        <th>{{ __('Delivered items', 'order') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="w-1">
+                            <button type="button" class="btn btn-sm btn-ghost-secondary collapsed"
+                                    data-bs-toggle="collapse" data-bs-target="#{{ details_id }}"
+                                    aria-expanded="false" aria-controls="{{ details_id }}"
+                                    title="{{ __('Expand all', 'order') }}" aria-label="{{ __('Expand all', 'order') }}">
+                                <i class="ti ti-chevron-down" aria-hidden="true"></i>
+                            </button>
+                        </td>
+                        <td>{{ item_type_name }}</td>
+                        <td>{{ manufacturer }}</td>
+                        <td>{{ reference_html|raw }}</td>
+                        <td>
+                            <span class="badge {{ delivered >= total ? 'bg-green-lt' : 'bg-orange-lt' }}">
+                                {{ delivered }} / {{ total }}
+                            </span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div id="{{ details_id }}" class="collapse border-top">
+            {% if bulk is not null %}
+                {% set bulk_id = 'massreception' ~ rand %}
+                <div class="p-3 border-bottom">
+                    <a href="#{{ bulk_id }}" data-bs-toggle="collapse" role="button"
+                       aria-expanded="false" aria-controls="{{ bulk_id }}">
+                        <i class="ti ti-truck-delivery me-1" aria-hidden="true"></i>{{ __('Take item delivery (bulk)', 'order') }}
+                    </a>
+                    <div id="{{ bulk_id }}" class="collapse mt-3">
+                        <form method="post" action="{{ bulk.form_url }}" data-submit-once>
+                            {{ include('@order/reception_bulk_form.html.twig', bulk, with_context = false) }}
+                        </form>
+                    </div>
+                </div>
+            {% endif %}
+
+            {% if canmassive %}
+                {{ call('Html::getOpenMassiveActionsForm', [container])|raw }}
+                <div class="d-flex flex-wrap align-items-center gap-2 p-2">
+                    {{ call('Html::showMassiveActions', [massive_params|merge({display: false})])|raw }}
+                    <div class="d-inline-block">
+                        {{ call('Dropdown::showNumber', ['nb_items_to_check_top_', {
+                            value: '',
+                            min: 1,
+                            max: rows|length,
+                            rand: rand,
+                            display: false,
+                            width: '80px',
+                        }])|raw }}
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-sm"
+                            data-order-select-container="{{ container }}"
+                            data-order-select-target="dropdown_nb_items_to_check_top_{{ rand }}">
+                        {{ __('Select') }}
+                    </button>
+                </div>
+            {% endif %}
+
+            <div class="table-responsive">
+                <table class="table table-hover table-sm card-table mb-0">
+                    <thead>
+                        <tr>
+                            {% if candeliver %}
+                                <th class="w-1">{{ call('Html::getCheckAllAsCheckbox', [container])|raw }}</th>
+                            {% endif %}
+                            {% if show_id %}
+                                <th>{{ __('ID') }}</th>
+                            {% endif %}
+                            <th>{{ __('Reference') }}</th>
+                            <th>{{ __('Status') }}</th>
+                            <th>{{ __('Entity') }}</th>
+                            <th>{{ __('Delivery date') }}</th>
+                            <th>{{ __('Delivery form') }}</th>
+                            <th>{{ __('Delivery status', 'order') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in rows %}
+                            <tr>
+                                {% if candeliver %}
+                                    <td class="w-1">
+                                        {% if row.checkable %}
+                                            {{ call('Html::getMassiveActionCheckBox', ['PluginOrderReception', row.id])|raw }}
+                                        {% endif %}
+                                    </td>
+                                {% endif %}
+                                {% if show_id %}
+                                    <td class="text-nowrap">{{ row.id }} {{ row.tooltip|raw }}</td>
+                                {% endif %}
+                                <td>{{ row.reference|raw }}</td>
+                                <td>
+                                    {% if row.url is not null %}
+                                        <a href="{{ row.url }}">{{ row.status|raw }}</a>
+                                    {% else %}
+                                        {{ row.status|raw }}
+                                    {% endif %}
+                                </td>
+                                <td>{{ row.entity }}</td>
+                                <td>{{ row.delivery_date }}</td>
+                                <td>{{ row.delivery_number }}</td>
+                                <td>
+                                    {{ row.deliverystate }}
+                                    {% for field, value in row.hidden %}
+                                        <input type="hidden" name="{{ field }}[{{ row.id }}]" value="{{ value }}">
+                                    {% endfor %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            {% if canmassive %}
+                {% if rows|length > 10 %}
+                    <div class="d-flex flex-wrap align-items-center gap-2 p-2">
+                        {{ call('Html::showMassiveActions', [massive_params|merge({display: false, ontop: false})])|raw }}
+                    </div>
+                {% endif %}
+                </form>
+            {% endif %}
+        </div>
+    </div>
+{% endif %}

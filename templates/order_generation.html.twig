@@ -1,0 +1,81 @@
+{#
+ # -------------------------------------------------------------------------
+ # Order plugin for GLPI
+ # -------------------------------------------------------------------------
+ #
+ # LICENSE
+ #
+ # This file is part of Order.
+ #
+ # Order is free software; you can redistribute it and/or modify
+ # it under the terms of the GNU General Public License as published by
+ # the Free Software Foundation; either version 3 of the License, or
+ # (at your option) any later version.
+ #
+ # Order is distributed in the hope that it will be useful,
+ # but WITHOUT ANY WARRANTY; without even the implied warranty of
+ # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ # GNU General Public License for more details.
+ #
+ # You should have received a copy of the GNU General Public License
+ # along with Order. If not, see <http://www.gnu.org/licenses/>.
+ # -------------------------------------------------------------------------
+ # @copyright Copyright (C) 2009-2023 by Order plugin team.
+ # @license   GPLv3 https://www.gnu.org/licenses/gpl-3.0.html
+ # @link      https://github.com/pluginsGLPI/order
+ # -------------------------------------------------------------------------
+ #}
+
+{#
+ # Generation of the ODT document of an order (PluginOrderOrder::showGenerationForm()), opened
+ # by front/export.php in a new tab.
+ #
+ # Expected context:
+ #  - orders_id:       the order
+ #  - export_url:      front/export.php
+ #  - display_type:    output of the export
+ #  - preferences_url: the order tab of the user preferences
+ #  - has_template:    at least one ODT template exists
+ #  - can_generate:    the order may be generated (validated, or generation without validation)
+ #  - has_sign:        at least one signature exists
+ #  - templates, template:   template choices and the preferred one
+ #  - signatures, signature: signature choices and the preferred one
+ #}
+
+{% import 'components/form/fields_macros.html.twig' as fields %}
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">
+            <i class="ti ti-file-export me-2" aria-hidden="true"></i>{{ __('Order Generation', 'order') }}
+        </h3>
+    </div>
+    {% if not has_template %}
+        <div class="card-body">
+            <div class="alert alert-info mb-0">
+                <a href="{{ preferences_url }}">{{ __('Thanks to select a model into your preferences', 'order') }}</a>
+            </div>
+        </div>
+    {% elseif can_generate %}
+        <form method="get" action="{{ export_url }}" target="_blank">
+            <input type="hidden" name="id" value="{{ orders_id }}">
+            <input type="hidden" name="display_type" value="{{ display_type }}">
+            <div class="card-body">
+                <div class="row">
+                    {{ fields.dropdownArrayField('template', template, templates, __('Use this model', 'order')) }}
+                    {% if has_sign %}
+                        {{ fields.dropdownArrayField('sign', signature, signatures, __('Use this sign', 'order')) }}
+                    {% else %}
+                        <input type="hidden" name="sign" value="0">
+                    {% endif %}
+                </div>
+            </div>
+            <div class="card-footer d-flex justify-content-end">
+                <button type="submit" class="btn btn-primary">
+                    <i class="ti ti-file-export" aria-hidden="true"></i>
+                    <span>{{ __('Order Generation', 'order') }}</span>
+                </button>
+            </div>
+        </form>
+    {% endif %}
+</div>

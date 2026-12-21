@@ -73,7 +73,8 @@ if (preg_match('/[\\\\\/]/', $sign) !== 0 || preg_match($extensionPattern, $sign
 
 $filename = PLUGIN_ORDER_SIGNATURE_DIR . $sign;
 
-if (empty($sign) || !@is_file($filename)) {
+// A user does not read the signature of another user
+if (empty($sign) || !PluginOrderPreference::isUsableSignature($sign) || !@is_file($filename)) {
     throw new NotFoundHttpException();
 }
 

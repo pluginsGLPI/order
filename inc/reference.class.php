@@ -28,6 +28,7 @@
  * -------------------------------------------------------------------------
  */
 
+use Glpi\Application\View\TemplateRenderer;
 use Glpi\DBAL\QuerySubQuery;
 
 /**
@@ -399,7 +400,7 @@ class PluginOrderReference extends CommonDBTM
     }
 
 
-    public function dropdownTemplate($name, $entity, $table, $value = 0)
+    public function dropdownTemplate($name, $entity, $table, $value = 0, bool $display = true)
     {
         /** @var DBmysql $DB */
         global $DB;
@@ -421,7 +422,7 @@ class PluginOrderReference extends CommonDBTM
             $option[$data["id"]] = $data["template_name"];
         }
 
-        return Dropdown::showFromArray($name, $option, ['value'  => $value]);
+        return Dropdown::showFromArray($name, $option, ['value' => $value, 'display' => $display]);
     }
 
 
@@ -509,106 +510,6 @@ class PluginOrderReference extends CommonDBTM
     }
 
 
-    public function dropdownAllItems($options = [])
-    {
-        /** @var DBmysql $DB */
-        global $DB;
-
-        $p['myname']       = '';
-        $p['value']        = "";
-        $p['orders_id']    = 0;
-        $p['suppliers_id'] = 0;
-        $p['entity']       = 0;
-        $p['ajax_page']    = '';
-        $p['filter']       = '';
-        $p['class']        = '';
-        $p['span']         = '';
-
-        foreach ($options as $key => $value) {
-            $p[$key] = $value;
-        }
-
-        $types = PluginOrderOrder_Item::getClasses();
-
-        echo "<select name='" . $p['myname'] . "' id='" . $p['myname'] . "'>";
-        echo "<option value='0' selected>" . Dropdown::EMPTY_VALUE . "</option>\n";
-
-        if ($p['filter']) {
-            $used  = [];
-            $table = self::getTable();
-            $criteria = [
-                'SELECT' => ['itemtype'],
-                'FROM' => $table . ' AS t',
-                'LEFT JOIN' => [
-                    'glpi_plugin_order_references_suppliers AS s' => [
-                        'ON' => [
-                            't' => 'id',
-                            's' => 'plugin_order_references_id',
-                        ],
-                    ],
-                ],
-                'WHERE' => [
-                    's.suppliers_id' => $p['suppliers_id'],
-                ] + getEntitiesRestrictCriteria('t', '', $p['entity'], true),
-            ];
-            $result = $DB->request($criteria);
-
-            $number = count($result);
-            if ($number !== 0) {
-                foreach ($result as $data) {
-                    $used[] = $data["itemtype"];
-                }
-            }
-
-            foreach ($types as $tmp => $itemtype) {
-                if (!in_array($itemtype, $used)) {
-                    unset($types[$tmp]);
-                }
-            }
-        }
-
-        foreach ($types as $type) {
-            $item = getItemForItemtype($type);
-            echo "<option value='" . $type . "' ";
-            if (isset($p['value']) && $p['value'] == $type) {
-                echo "selected";
-            }
-
-            echo " >" . ($item !== false ? $item->getTypeName() : $type) . "</option>\n";
-        }
-
-        echo "</select>";
-
-        $params = [
-            'itemtype'        => '__VALUE__',
-            'suppliers_id'    => $p['suppliers_id'],
-            'entity_restrict' => $p['entity'],
-            'orders_id'       => $p['orders_id'],
-            'span'            => 'show_quantity',
-        ];
-
-        if ($p['class'] != 'PluginOrderOrder_Item') {
-            foreach (["types_id", "models_id", "templates_id"] as $field) {
-                $params['field'] = $field;
-                $params['plugin_order_references_id'] = $p['value'];
-                Ajax::updateItemOnSelectEvent(
-                    $p['myname'],
-                    'show_' . $field,
-                    $p['ajax_page'],
-                    $params,
-                );
-            }
-        } else {
-            Ajax::updateItemOnSelectEvent(
-                $p['myname'],
-                "show_reference",
-                $p['ajax_page'],
-                $params,
-            );
-        }
-    }
-
-
     public function showForm($id, $options = [])
     {
         /**
@@ -618,155 +519,95 @@ class PluginOrderReference extends CommonDBTM
         global $DB, $CFG_GLPI;
 
         $this->initForm($id, $options);
-        $reference_in_use = $id ? $this->referenceInUse() : false;
+        $is_new           = $id <= 0;
+        $reference_in_use = $is_new ? false : $this->referenceInUse();
 
-        // $this->showTabs($options);
-        $this->showFormHeader($options);
-
-        if (isset($options['popup'])) {
-            echo Html::hidden('popup', ['value' => $options['popup']]);
+        $itemtype = (string) ($is_new ? ($options['item'] ?? '') : $this->fields['itemtype']);
+        if ($itemtype !== '' && !is_a($itemtype, CommonDBTM::class, true)) {
+            $itemtype = '';
         }
 
-        if (!isset($options['item']) || empty($options['item'])) {
-            $options['item'] = $this->fields["itemtype"];
-        }
+        // A new reference chooses its type of item, which reloads the type, model and template lists
+        $itemtypes       = [];
+        $itemtype_rand   = mt_rand();
+        $itemtype_script = '';
+        if ($is_new) {
+            foreach (PluginOrderOrder_Item::getClasses() as $class) {
+                $item = getItemForItemtype($class);
+                $itemtypes[$class] = $item !== false ? $item->getTypeName() : $class;
+            }
 
-        echo "<tr class='tab_bg_1'><td>" . __s("Name") . "</td>";
-        echo "<td>";
-        echo Html::input(
-            'name',
-            [
-                'value' => $this->fields['name'],
-            ],
-        );
-        echo "</td>";
-        echo "<td rowspan='2'>" . __s("Comments") . "</td>";
-        echo "<td rowspan='2'>";
-        echo "<textarea cols='50' rows='3' name='comment'>" . htmlescape($this->fields["comment"])
-            . "</textarea>";
-        echo "</td></tr>";
-
-        echo "<tr class='tab_bg_1'><td>" . __s("Active") . "</td>";
-        echo "<td>";
-        Dropdown::showYesNo('is_active', $this->fields['is_active']);
-        echo "</td></tr>";
-
-        echo "<tr class='tab_bg_1'><td>" . __s("Manufacturer") . "</td>";
-        echo "<td>";
-        Manufacturer::Dropdown(['value' => $this->fields['manufacturers_id']]);
-        echo "</td>";
-        echo "<td>" . __s("Manufacturer reference", "order") . "</td>";
-        echo "<td>";
-        echo Html::input(
-            'manufacturers_reference',
-            [
-                'value' => $this->fields['manufacturers_reference'],
-            ],
-        );
-        echo "</td>";
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1'>";
-
-        echo "<td>" . __s("Item type");
-        // Mandatory dropdown :
-        if ($id <= 0) {
-            echo " <span class='red'>*</span>";
-        }
-
-        echo "</td>";
-        echo "<td>";
-        if ($id > 0) {
-            $itemtype = $this->fields["itemtype"];
-            $item     = getItemForItemtype($itemtype);
-            echo($item !== false ? $item->getTypeName() : $itemtype);
-            echo Html::hidden('itemtype', ['value' => $itemtype]);
-        } else {
-            $this->dropdownAllItems([
-                'myname'    => 'itemtype',
-                'value'     => $options["item"],
-                'entity'    => $_SESSION["glpiactive_entity"],
-                'ajax_page' => $CFG_GLPI['root_doc'] . '/plugins/order/ajax/referencespecifications.php',
-                'class'     => self::class,
-            ]);
-        }
-
-        echo "</td>";
-
-        echo "<td>" . __s("Type") . "</td>";
-        echo "<td>";
-        echo "<span id='show_types_id'>";
-        if ($options['item']) {
-            $itemtypeclass = $options['item'] . "Type";
-            if (class_exists($itemtypeclass)) {
-                if (!$reference_in_use) {
-                    Dropdown::show($itemtypeclass, [
-                        'name'  => "types_id",
-                        'value' => $this->fields["types_id"],
-                    ]);
-                } else {
-                    echo Dropdown::getDropdownName($itemtypeclass::getTable(), $this->fields["types_id"]);
-                }
+            foreach (['types_id', 'models_id', 'templates_id'] as $field) {
+                $itemtype_script .= Ajax::updateItemOnSelectEvent(
+                    'dropdown_itemtype' . $itemtype_rand,
+                    'show_' . $field,
+                    $CFG_GLPI['root_doc'] . '/plugins/order/ajax/referencespecifications.php',
+                    // What ajax/referencespecifications.php reads
+                    [
+                        'itemtype'        => '__VALUE__',
+                        'entity_restrict' => $_SESSION['glpiactive_entity'],
+                        'field'           => $field,
+                    ],
+                    false,
+                );
             }
         }
 
-        echo "</span>";
-        echo "</td></tr>";
+        // The lists of the type of item: its type (shown only once the reference is in use), its model, its template
+        $types_html     = null;
+        $models_html    = null;
+        $templates_html = null;
+        if ($itemtype !== '') {
+            $type_class = $itemtype . 'Type';
+            if (class_exists($type_class)) {
+                $types_html = $reference_in_use
+                    ? htmlescape(Dropdown::getDropdownName($type_class::getTable(), $this->fields['types_id']))
+                    : Dropdown::show($type_class, [
+                        'name'    => 'types_id',
+                        'value'   => $this->fields['types_id'],
+                        'display' => false,
+                    ]);
+            }
 
-        echo "<tr class='tab_bg_1'><td>" . __s("Model") . "</td>";
-        echo "<td>";
-        echo "<span id='show_models_id'>";
-        if ($options['item'] && class_exists($itemtypeclass)) {
-            Dropdown::show($options['item'] . "Model", [
-                'name'  => "models_id",
-                'value' => $this->fields["models_id"],
-            ]);
+            $model_class = $itemtype . 'Model';
+            if (class_exists($model_class)) {
+                $models_html = Dropdown::show($model_class, [
+                    'name'    => 'models_id',
+                    'value'   => $this->fields['models_id'],
+                    'display' => false,
+                ]);
+            }
+
+            if ($DB->fieldExists($itemtype::getTable(), 'is_template')) {
+                $templates_html = $this->dropdownTemplate(
+                    'templates_id',
+                    $this->fields['entities_id'],
+                    $itemtype::getTable(),
+                    $this->fields['templates_id'],
+                    false,
+                );
+            }
         }
 
-        echo "</span>";
-        echo "</td>";
+        $item = $itemtype !== '' ? getItemForItemtype($itemtype) : false;
 
-        echo "<td>" . __s("Template name") . "</td>";
-        echo "<td>";
-        echo "<span id='show_templates_id'>";
-        if (
-            !empty($options['item'])
-            && $DB->fieldExists($options['item']::getTable(), 'is_template')
-        ) {
-            $this->dropdownTemplate(
-                'templates_id',
-                $this->fields['entities_id'],
-                $options['item']::getTable(),
-                $this->fields['templates_id'],
-            );
-        }
+        TemplateRenderer::getInstance()->display('@order/reference.html.twig', [
+            'item'            => $this,
+            'params'          => $options,
+            'popup'           => $options['popup'] ?? null,
+            'is_new'          => $is_new,
+            'itemtype'        => $itemtype,
+            'itemtype_name'   => $item !== false ? $item->getTypeName() : $itemtype,
+            'itemtypes'       => $itemtypes,
+            'itemtype_rand'   => $itemtype_rand,
+            'itemtype_script' => $itemtype_script,
+            'types_html'      => $types_html,
+            'models_html'     => $models_html,
+            'templates_html'  => $templates_html,
+            'date_mod'        => $is_new ? null : Html::convDateTime($this->fields['date_mod']),
+            'ecotax_step'     => PLUGIN_ORDER_NUMBER_STEP,
+        ]);
 
-        echo "</span>";
-        echo "</td></tr>";
-
-        echo "<tr class='tab_bg_1'><td>" . __s("Last update") . "</td>";
-        echo "<td>";
-        echo Html::convDateTime($this->fields["date_mod"]);
-        echo "</td>";
-        echo "<td colspan='2'></td></tr>";
-
-        echo "<tr class='tab_bg_1'><td>" . __s("Eco-responsibility fees", 'order') . "</td>";
-        echo "<td>";
-        echo Html::input(
-            'ecotax_price',
-            [
-                'type'  => 'number',
-                'step'  => PLUGIN_ORDER_NUMBER_STEP,
-                'min'   => 0,
-                'value' => Html::formatNumber($this->fields["ecotax_price"], true),
-            ],
-        );
-        echo "</td>";
-        echo "<td colspan='2'></td></tr>";
-
-        $options['canedit'] = true;
-        $this->showFormButtons($options);
-        Html::closeForm();
         return true;
     }
 
@@ -849,66 +690,56 @@ class PluginOrderReference extends CommonDBTM
         /** @var DBmysql $DB */
         global $DB;
 
-        $order = new PluginOrderOrder();
+        // Visible orders having a line of this catalog reference (not a free one of the same id)
         $criteria = [
-            'SELECT' => ['glpi_plugin_order_orders_items.*'],
-            'FROM' => 'glpi_plugin_order_orders_items',
-            'LEFT JOIN' => [
-                'glpi_plugin_order_references' => [
+            'FROM'       => 'glpi_plugin_order_orders_items AS items',
+            'INNER JOIN' => [
+                'glpi_plugin_order_orders AS orders' => [
                     'ON' => [
-                        'glpi_plugin_order_references' => 'id',
-                        'glpi_plugin_order_orders_items' => 'plugin_order_references_id',
+                        'orders' => 'id',
+                        'items'  => 'plugin_order_orders_id',
                     ],
                 ],
             ],
             'WHERE' => [
-                'plugin_order_references_id' => $ref->getID(),
-            ] + getEntitiesRestrictCriteria('glpi_plugin_order_references', 'entities_id', $ref->fields["entities_id"], true),
-            'GROUPBY' => ['glpi_plugin_order_orders_items.plugin_order_orders_id'],
-            'ORDER' => ['entities_id', 'name'],
+                'items.plugin_order_references_id' => $ref->getID(),
+                ['NOT' => ['items.itemtype' => PluginOrderReferenceFree::class]],
+            ] + getEntitiesRestrictCriteria('orders', '', '', true),
         ];
 
-        // Compter d'abord le nombre total
-        $count_criteria = $criteria;
-        $count_criteria['SELECT'] = ['COUNT DISTINCT' => 'glpi_plugin_order_orders_items.plugin_order_orders_id AS total'];
-        unset($count_criteria['GROUPBY']);
-        $count_result = $DB->request($count_criteria);
-        $count_row = $count_result->current();
-        $nb = $count_row['total'];
+        $count = $DB->request($criteria + [
+            'SELECT' => ['COUNT DISTINCT' => 'orders.id AS total'],
+        ])->current();
+        $nb    = (int) ($count['total'] ?? 0);
+        $start = (int) ($_REQUEST["start"] ?? 0);
 
-        echo "<div class='center'>";
-        if ($nb) {
-            $start = $_REQUEST["start"] ?? 0;
-            $criteria['START'] = intval($start);
-            $criteria['LIMIT'] = intval($_SESSION['glpilist_limit']);
-            Html::printAjaxPager(__s("Linked orders", "order"), $start, $nb);
-            echo "<table class='tab_cadre_fixe'>";
-            echo "<tr>";
-            echo "<th>" . __s("Name") . "</a></th>";
-            echo "<th>" . __s("Entity") . "</th>";
-            echo "</tr>";
-            foreach ($DB->request($criteria) as $data) {
-                echo "<tr class='tab_bg_1' align='center'>";
-                echo "<td>";
-                $order->getFromDB($data['plugin_order_orders_id']);
-                echo $order->getLink();
-                echo "</td>";
+        $rows = [];
+        if ($nb > 0) {
+            $order  = new PluginOrderOrder();
+            $iterator = $DB->request($criteria + [
+                'SELECT'   => ['orders.id'],
+                'DISTINCT' => true,
+                'ORDER'    => ['orders.entities_id', 'orders.name'],
+                'START'    => $start,
+                'LIMIT'    => (int) $_SESSION['glpilist_limit'],
+            ]);
+            foreach ($iterator as $data) {
+                if (!$order->getFromDB($data['id'])) {
+                    continue;
+                }
 
-                echo "<td>";
-                echo Dropdown::getDropdownName("glpi_entities", $order->fields["entities_id"]);
-                echo "</td>";
-
-                echo "</tr>";
+                $rows[] = [
+                    'link'   => $order->getLink(),
+                    'state'  => Dropdown::getDropdownName(PluginOrderOrderState::getTable(), (int) $order->fields['plugin_order_orderstates_id']),
+                    'entity' => Dropdown::getDropdownName('glpi_entities', (int) $order->fields['entities_id']),
+                ];
             }
-
-            echo "</table>";
-        } else {
-            echo "<table class='tab_cadre_fixe'>";
-            echo "<tr class='tab_bg_1'><td class='center'>" . __s("No item to display") . "</td></tr>";
-            echo "</table>";
         }
 
-        echo "</div>";
+        TemplateRenderer::getInstance()->display('@order/reference_orders.html.twig', [
+            'pager' => $nb > 0 ? Html::printAjaxPager('', $start, $nb, '', false) : '',
+            'rows'  => $rows,
+        ]);
     }
 
 

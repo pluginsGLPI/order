@@ -32,21 +32,22 @@ Session::checkLoginUser();
 
 $bill = new PluginOrderBill();
 
-if (isset($_REQUEST['add'])) {
-    $bill->check(-1, CREATE, $_REQUEST);
-    $bill->add($_REQUEST);
+if (isset($_POST['add'])) {
+    $bill->check(-1, CREATE, $_POST);
+    $bill->add($_POST);
     Html::back();
 }
 
-if (isset($_REQUEST['update'])) {
-    $bill->check($_REQUEST['id'], UPDATE, $_REQUEST);
-    $bill->update($_REQUEST);
+if (isset($_POST['update'])) {
+    $bill->check($_POST['id'], UPDATE, $_POST);
+    $bill->update($_POST);
     Html::back();
 }
 
-if (isset($_REQUEST['purge'])) {
-    $bill->check($_REQUEST['id'], DELETE, $_REQUEST);
-    $bill->delete($_REQUEST);
+if (isset($_POST['purge'])) {
+    $id = (int) $_POST['id'];
+    $bill->check($id, PURGE);
+    $bill->delete(['id' => $id], true);
     $bill->redirectToList();
 }
 

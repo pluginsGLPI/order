@@ -28,7 +28,7 @@
  * -------------------------------------------------------------------------
  */
 
-
+use Glpi\Application\View\TemplateRenderer;
 
 class PluginOrderReference_Supplier extends CommonDBChild // phpcs:ignore
 {
@@ -145,12 +145,12 @@ class PluginOrderReference_Supplier extends CommonDBChild // phpcs:ignore
     public function getTabNameForItem(CommonGLPI $item, $withtemplate = 0)
     {
         if ($item::class === self::class) {
-            return [1 => __s("Main")];
+            return [1 => self::createTabEntry(__("Main"), 0, null, self::getIcon())];
         }
 
         if ($item instanceof PluginOrderReference) {
             return self::createTabEntry(
-                __s("Supplier Detail", "order"),
+                __("Supplier Detail", "order"),
                 0,
                 null,
                 self::getIcon(),
@@ -180,87 +180,63 @@ class PluginOrderReference_Supplier extends CommonDBChild // phpcs:ignore
     }
 
 
+    /**
+     * Supplier of a product reference: the supplier (chosen among those not linked yet for a new
+     * one), its product reference and unit price (templates/reference_supplier_form.html.twig)
+     */
     public function showForm($ID, $options = [])
     {
         /** @var DBmysql $DB */
         global $DB;
 
-        $plugin_order_references_id = -1;
-        if (isset($options['plugin_order_references_id'])) {
-            $plugin_order_references_id = $options['plugin_order_references_id'];
-        }
+        $references_id = (int) ($options['plugin_order_references_id'] ?? -1);
 
         $this->initForm($ID, $options);
-        $this->showFormHeader($options);
+        $reference = new PluginOrderReference();
+        $reference->getFromDB($references_id);
 
-        $PluginOrderReference = new PluginOrderReference();
-        $PluginOrderReference->getFromDB($plugin_order_references_id);
-        echo Html::hidden('plugin_order_references_id', ['value' => $plugin_order_references_id]);
-        echo Html::hidden('entities_id', ['value' => $PluginOrderReference->getEntityID()]);
-        echo Html::hidden('is_recursive', ['value' => (int) $PluginOrderReference->isRecursive()]);
-
-        echo "<tr class='tab_bg_1'>";
-        echo "<td>" . __s("Supplier") . ": </td>";
-        echo "<td>";
-
+        // A new supplier: those of the reference are left out of the list
+        $used          = [];
+        $supplier_html = null;
         if ($ID > 0) {
-            $supplier = new Supplier();
-            $supplier->getFromDB($this->fields['suppliers_id']);
-            echo $supplier->getLink();
+            $supplier      = new Supplier();
+            $supplier_html = $supplier->getFromDB($this->fields['suppliers_id']) && $supplier->can($supplier->getID(), READ)
+                ? $supplier->getLink()
+                : htmlescape(Dropdown::getDropdownName('glpi_suppliers', $this->fields['suppliers_id']));
         } else {
-            $suppliers = [];
-            $criteria = [
-                'SELECT' => 'suppliers_id',
-                'FROM' => self::getTable(),
-                'WHERE' => [
-                    'plugin_order_references_id' => $plugin_order_references_id,
-                ],
-            ];
-            $result = $DB->request($criteria);
-            foreach ($result as $data) {
-                $suppliers[] = $data["suppliers_id"];
+            foreach (
+                $DB->request([
+                    'SELECT' => 'suppliers_id',
+                    'FROM'   => self::getTable(),
+                    'WHERE'  => ['plugin_order_references_id' => $references_id],
+                ]) as $data
+            ) {
+                $used[] = (int) $data['suppliers_id'];
             }
-
-            Supplier::Dropdown([
-                'name'   => 'suppliers_id',
-                'used'   => $suppliers,
-                'entity' => $PluginOrderReference->getEntityID(),
-            ]);
         }
 
-        echo "</td>";
+        $options['candel']      = false;
+        $options['entities_id'] = $reference->getEntityID();
 
-        echo "<td>" . __s("Manufacturer's product reference", "order") . ": </td>";
-        echo "<td>";
-        echo Html::input(
-            'reference_code',
-            [
-                'value' => $this->fields['reference_code'],
-            ],
-        );
-        echo "</td></tr>";
+        TemplateRenderer::getInstance()->display('@order/reference_supplier_form.html.twig', [
+            'item'          => $this,
+            'params'        => $options,
+            'references_id' => $references_id,
+            'is_recursive'  => (int) $reference->isRecursive(),
+            'entities_id'   => $reference->getEntityID(),
+            'supplier_html' => $supplier_html,
+            'used'          => $used,
+            'number_step'   => PLUGIN_ORDER_NUMBER_STEP,
+        ]);
 
-        echo "</tr>";
-
-        echo "<tr class='tab_bg_1'>";
-
-        echo "<td>" . __s("Unit price tax free", "order") . ": </td>";
-        echo "<td>";
-        echo "<input type='number' class='form-control' min='0' step='" . PLUGIN_ORDER_NUMBER_STEP . "' name='price_taxfree' value=\""
-        . Html::formatNumber($this->fields["price_taxfree"], true) . "\" class='decimal'>";
-        echo "</td>";
-
-        echo "<td></td>";
-        echo "<td></td>";
-
-        echo "</tr>";
-
-        $options['candel'] = false;
-        $this->showFormButtons($options);
         return true;
     }
 
 
+    /**
+     * Tab "Supplier Detail" of a product reference: its suppliers, which may be deleted
+     * (templates/reference_supplier_list.html.twig)
+     */
     public function showReferenceManufacturers($ID)
     {
         /** @var DBmysql $DB */
@@ -269,105 +245,44 @@ class PluginOrderReference_Supplier extends CommonDBChild // phpcs:ignore
         $ref = new PluginOrderReference();
         $ref->getFromDB($ID);
 
-        $target = Toolbox::getItemTypeFormURL(self::class);
         Session::initNavigateListItems(
             static::class,
-            __s("Product reference", "order") . " = " . $ref->fields["name"],
+            __("Product reference", "order") . " = " . $ref->fields["name"],
         );
 
-        $candelete = $ref->can($ID, DELETE);
-        $criteria  = [
-            'FROM' => self::getTable(),
-            'WHERE' => [
-                'plugin_order_references_id' => $ID,
-            ] + getEntitiesRestrictCriteria(
-                self::getTable(),
-                "entities_id",
-                $ref->fields['entities_id'],
-                $ref->fields['is_recursive'],
-            ),
-        ];
-        $result    = $DB->request($criteria);
-        $rand      = mt_rand();
-        echo "<div class='center'>";
-        echo sprintf("<form method='post' name='show_supplierref%d' id='show_supplierref%d' action=\"%s\">", $rand, $rand, $target);
-        echo Html::hidden('plugin_order_references_id', ['value' => $ID]);
-        echo "<table class='tab_cadre_fixe'>";
-
-        echo "<tr><th colspan='5'>" . __s("Supplier Detail", "order") . "</th></tr>";
-        echo "<tr><th>&nbsp;</th>";
-        echo "<th>" . __s("Supplier") . "</th>";
-        echo "<th>" . __s("Product reference", "order") . "</th>";
-        echo "<th>" . __s("Unit price tax free", "order") . "</th>";
-        echo "</tr>";
-
-        if (count($result) > 0) {
-            echo sprintf("<form method='post' name='show_ref_manu' action=\"%s\">", $target);
-            echo Html::hidden('plugin_order_references_id', ['value' => $ID]);
-
-            foreach ($result as $data) {
-                Session::addToNavigateListItems(static::class, (int) $data['id']);
-                echo Html::hidden("item[" . $data["id"] . "]", ['value' => $ID]);
-                echo "<tr class='tab_bg_1 center'>";
-                echo "<td>";
-                if ($candelete) {
-                    echo "<input type='checkbox' name='check[" . $data["id"] . "]'";
-                    if (
-                        isset($_POST['check'])
-                        && (
-                            is_string($_POST['check'])
-                            && $_POST['check'] == 'all'
-                            || (
-                                is_array($_POST['check']) && isset($_POST['check']['all'])
-                            )
-                        )
-                    ) {
-                        echo " checked ";
-                    }
-
-                    echo ">";
-                }
-
-                echo "</td>";
-
-                $link = Toolbox::getItemTypeFormURL(static::class);
-                echo "<td><a href='" . $link . "?id=" . $data["id"] . "&plugin_order_references_id=" . $ID . "'>"
-                . Dropdown::getDropdownName("glpi_suppliers", (int) $data["suppliers_id"]) . "</a></td>";
-                echo "<td>";
-                echo htmlescape($data["reference_code"]);
-                echo "</td>";
-                echo "<td>";
-                echo Html::formatNumber((float) $data["price_taxfree"]);
-                echo "</td>";
-                echo "</tr>";
-            }
-
-            echo "</table>";
-
-            if ($candelete) {
-                echo "<div class='center'>";
-                echo "<table width='900px' class='tab_glpi'>";
-                echo "<tr><td><i class='fas fa-level-up-alt fa-flip-horizontal fa-lg mx-2'></i></td>";
-                echo sprintf("<td class='center'><a data-order-mark-checkboxes='show_supplierref%d' href='#'>", $rand)
-                . __s("Check all") . "</a></td>";
-
-                echo sprintf("<td>/</td><td class='center'><a data-order-unmark-checkboxes='show_supplierref%d' href='#'>", $rand)
-                . __s("Uncheck all") . "</a>";
-                echo "</td><td align='left' width='80%'>";
-                echo "<input type='submit' name='delete' value=\"" . __s("Delete permanently")
-                . "\" class='submit' >";
-                echo "</td>";
-                echo "</table>";
-                echo "</div>";
-            }
-        } else {
-            echo "</table>";
+        $link = Toolbox::getItemTypeFormURL(static::class);
+        $rows = [];
+        foreach (
+            $DB->request([
+                'FROM'  => self::getTable(),
+                'WHERE' => [
+                    'plugin_order_references_id' => $ID,
+                ] + getEntitiesRestrictCriteria(
+                    self::getTable(),
+                    "entities_id",
+                    $ref->fields['entities_id'],
+                    $ref->fields['is_recursive'],
+                ),
+            ]) as $data
+        ) {
+            Session::addToNavigateListItems(static::class, (int) $data['id']);
+            $rows[] = [
+                'id'             => (int) $data['id'],
+                'url'            => $link . '?id=' . $data['id'] . '&plugin_order_references_id=' . $ID,
+                'supplier'       => Dropdown::getDropdownName('glpi_suppliers', (int) $data['suppliers_id']),
+                'reference_code' => (string) $data['reference_code'],
+                'price_taxfree'  => Html::formatNumber((float) $data['price_taxfree']),
+            ];
         }
 
-        Html::closeForm();
-        echo "</div>";
+        TemplateRenderer::getInstance()->display('@order/reference_supplier_list.html.twig', [
+            'rows'          => $rows,
+            'references_id' => (int) $ID,
+            'candelete'     => $ref->can($ID, DELETE),
+            'form_url'      => $link,
+            'rand'          => mt_rand(),
+        ]);
     }
-
 
     public function getReferenceCodeByReferenceAndSupplier($plugin_order_references_id, $suppliers_id)
     {
@@ -518,6 +433,10 @@ class PluginOrderReference_Supplier extends CommonDBChild // phpcs:ignore
     }
 
 
+    /**
+     * Product references of a supplier, on the supplier, paginated
+     * (templates/supplier_references.html.twig)
+     */
     public static function showReferencesFromSupplier($ID)
     {
         /** @var DBmysql $DB */
@@ -549,65 +468,30 @@ class PluginOrderReference_Supplier extends CommonDBChild // phpcs:ignore
             ] + getEntitiesRestrictCriteria("gr", '', '', false, true),
         ];
 
-        $result = $DB->request($criteria);
-        $nb     = count($result);
-        echo "<div class='center'>";
-
+        $nb    = count($DB->request($criteria));
+        $rows  = [];
+        $pager = '';
         if ($nb !== 0) {
-            // Add pagination
-            $criteria_limit = $criteria;
-            $criteria_limit['START'] = $start;
-            $criteria_limit['LIMIT'] = (int) $_SESSION['glpilist_limit'];
-            $result_limited = $DB->request($criteria_limit);
-
-            Html::printAjaxPager(__s("List references", "order"), $start, $nb);
-
-            echo "<table class='tab_cadre_fixe'>";
-            echo "<tr>";
-            echo "<th>" . __s("Entity") . "</th>";
-            echo "<th>" . __s("Manufacturer") . "</th>";
-            echo "<th>" . __s("Product reference", "order") . "</th>";
-            echo "<th>" . __s("Reference") . "</th>";
-            echo "<th>" . __s("Product reference", "order") . "</th>";
-            echo "<th>" . __s("Unit price tax free", "order") . "</th></tr>";
-
-            foreach ($result_limited as $data) {
-                echo "<tr class='tab_bg_1' align='center'>";
-                echo "<td>";
-                echo Dropdown::getDropdownName("glpi_entities", (int) $data["entities_id"]);
-                echo "</td>";
-
-                echo "<td>";
-                echo Dropdown::getDropdownName("glpi_manufacturers", (int) $data["manufacturers_id"]);
-                echo "</td>";
-
-                echo "<td>";
-                $PluginOrderReference = new PluginOrderReference();
-                echo $PluginOrderReference->getReceptionReferenceLink($data);
-                echo "</td>";
-
-                echo "<td>";
-                $item = getItemForItemtype($data["itemtype"]);
-                if ($item !== false) {
-                    echo $item->getTypeName();
-                } else {
-                    echo $data["itemtype"];
-                }
-
-                echo "</td>";
-
-                echo "<td>";
-                echo htmlescape($data['reference_code']);
-                echo "</td>";
-
-                echo "<td>";
-                echo number_format((float) $data["price_taxfree"], 2);
-                echo "</td>";
-                echo "</tr>";
+            $reference = new PluginOrderReference();
+            foreach ($DB->request($criteria + ['START' => $start, 'LIMIT' => (int) $_SESSION['glpilist_limit']]) as $data) {
+                $item   = getItemForItemtype($data['itemtype']);
+                $rows[] = [
+                    'entity'         => Dropdown::getDropdownName('glpi_entities', (int) $data['entities_id']),
+                    'manufacturer'   => Dropdown::getDropdownName('glpi_manufacturers', (int) $data['manufacturers_id']),
+                    'reference'      => $reference->getReceptionReferenceLink($data),
+                    'itemtype'       => $item !== false ? $item->getTypeName(1) : (string) $data['itemtype'],
+                    'reference_code' => (string) $data['reference_code'],
+                    'price_taxfree'  => Html::formatNumber((float) $data['price_taxfree']),
+                ];
             }
+
+            // Its title is the one of the card
+            $pager = Html::printAjaxPager('', $start, $nb, '', false);
         }
 
-        echo "</table>";
-        echo "</div>";
+        TemplateRenderer::getInstance()->display('@order/supplier_references.html.twig', [
+            'rows'  => $rows,
+            'pager' => $pager,
+        ]);
     }
 }

@@ -31,8 +31,11 @@
 namespace GlpiPlugin\Order\Tests\Units;
 
 use Computer;
+use Entity;
 use GlpiPlugin\Order\Tests\OrderTestCase;
+use PluginOrderOrder_Item;
 use PluginOrderReference;
+use PluginOrderReferenceFree;
 use PluginOrderReference_Supplier;
 
 final class ReferenceTest extends OrderTestCase
@@ -154,5 +157,38 @@ final class ReferenceTest extends OrderTestCase
         $this->assertFalse($reference->delete(['id' => $reference->getID()], true));
         $this->assertTrue((new PluginOrderReference())->getFromDB($reference->getID()));
         $this->hasSessionMessages(ERROR, ['Reference(s) in use']);
+    }
+    public function testReferenceOrdersSkipTheFreeReferencesAndTheHiddenEntities(): void
+    {
+        $this->login();
+
+        $reference = $this->createReference();
+        $visible   = $this->createOrder();
+        $this->addReferenceToOrder($visible, $reference);
+
+        // A free reference line of another order, with the same id
+        $free = $this->createOrder();
+        $this->createItem(PluginOrderOrder_Item::class, [
+            'plugin_order_orders_id'     => $free->getID(),
+            'plugin_order_references_id' => $reference->getID(),
+            'itemtype'                   => PluginOrderReferenceFree::class,
+            'items_id'                   => 0,
+            'price_taxfree'              => 1,
+            'price_discounted'           => 1,
+            'discount'                   => 0,
+        ]);
+
+        // An order of an entity out of the active ones
+        $hidden = $this->createOrder(['entities_id' => getItemByTypeName(Entity::class, '_test_child_2', true)]);
+        $this->addReferenceToOrder($hidden, $reference);
+
+        $this->setEntity('_test_root_entity', false);
+        ob_start();
+        $reference->showOrders($reference);
+        $output = ob_get_clean();
+
+        $this->assertStringContainsString($visible->fields['name'], $output);
+        $this->assertStringNotContainsString($free->fields['name'], $output);
+        $this->assertStringNotContainsString($hidden->fields['name'], $output);
     }
 }

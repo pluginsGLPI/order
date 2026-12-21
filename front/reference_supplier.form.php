@@ -39,21 +39,23 @@ $_GET["plugin_order_references_id"] ??= "";
 $PluginOrderReference_Supplier = new PluginOrderReference_Supplier();
 
 if (isset($_POST["add"])) {
-    if (PluginOrderReference_Supplier::canCreate() && (isset($_POST["suppliers_id"]) && $_POST["suppliers_id"] > 0)) {
-        $PluginOrderReference_Supplier->add($_POST);
+    $input = $_POST;
+    if ((int) ($input["suppliers_id"] ?? 0) > 0 && $PluginOrderReference_Supplier->can(-1, CREATE, $input)) {
+        $PluginOrderReference_Supplier->add($input);
     }
 
     Html::redirect($_SERVER['HTTP_REFERER']);
 } elseif (isset($_POST["update"])) {
-    if (PluginOrderReference_Supplier::canCreate()) {
-        $PluginOrderReference_Supplier->update($_POST);
+    $input = $_POST;
+    if ($PluginOrderReference_Supplier->can((int) ($input["id"] ?? 0), UPDATE, $input)) {
+        $PluginOrderReference_Supplier->update($input);
     }
 
     Html::redirect($_SERVER['HTTP_REFERER']);
 } elseif (isset($_POST["delete"])) {
-    if (PluginOrderReference_Supplier::canCreate()) {
-        foreach ($_POST["check"] as $ID => $value) {
-            $PluginOrderReference_Supplier->delete(["id" => $ID]);
+    foreach (array_keys($_POST["check"] ?? []) as $ID) {
+        if ($PluginOrderReference_Supplier->can((int) $ID, DELETE)) {
+            $PluginOrderReference_Supplier->delete(["id" => (int) $ID]);
         }
     }
 
