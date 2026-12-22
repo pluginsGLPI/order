@@ -40,7 +40,8 @@ $supplier = new PluginOrderOrder_Supplier();
 $order    = new PluginOrderOrder();
 
 if (isset($_POST["add"])) {
-    if (PluginOrderOrder_Supplier::canCreate() && (isset($_POST["plugin_order_orders_id"]) && $_POST["plugin_order_orders_id"] > 0) && $supplier->add($_POST)) {
+    $input = $_POST;
+    if ((int) ($input["plugin_order_orders_id"] ?? 0) > 0 && $supplier->can(-1, CREATE, $input) && $supplier->add($input)) {
         $new_value = __s("Add") . " ";
         if ($_POST["num_quote"]) {
             $new_value .= __s("Quote number", "order") . " " . $_POST["num_quote"];
@@ -55,19 +56,23 @@ if (isset($_POST["add"])) {
 
     Html::back();
 } elseif (isset($_POST["delete"])) {
-    if (PluginOrderOrder_Supplier::canCreate()) {
-        foreach ($_POST["check"] as $ID => $value) {
-            if ($supplier->delete(["id" => $ID], false, false)) {
-                $new_value = __s("Delete", "order") . " " . __s("Supplier Detail", "order") . " : " . $ID;
-                $order->addHistory('PluginOrderOrder', "", $new_value, $_POST["plugin_order_orders_id"]);
-            }
+    foreach (array_keys($_POST["check"] ?? []) as $ID) {
+        if (!$supplier->can((int) $ID, DELETE)) {
+            continue;
+        }
+
+        $orders_id = $supplier->fields["plugin_order_orders_id"];
+        if ($supplier->delete(["id" => (int) $ID], false, false)) {
+            $new_value = __s("Delete", "order") . " " . __s("Supplier Detail", "order") . " : " . (int) $ID;
+            $order->addHistory('PluginOrderOrder', "", $new_value, $orders_id);
         }
     }
 
     Html::back();
 } elseif (isset($_POST["update"])) {
-    if (PluginOrderOrder_Supplier::canCreate()) {
-        $supplier->update($_POST);
+    $input = $_POST;
+    if ($supplier->can((int) ($input["id"] ?? 0), UPDATE, $input)) {
+        $supplier->update($input);
     }
 
     Html::back();

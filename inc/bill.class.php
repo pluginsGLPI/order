@@ -63,7 +63,19 @@ class PluginOrderBill extends CommonDropdown
             return [];
         }
 
-        return $input;
+        return parent::prepareInputForAdd($input);
+    }
+
+
+    public function prepareInputForUpdate($input)
+    {
+        // The number stays mandatory: it may not be emptied
+        if (isset($input['number']) && trim((string) $input['number']) === '') {
+            Session::addMessageAfterRedirect(__s("A bill number is mandatory", "order"), false, ERROR);
+            return false;
+        }
+
+        return parent::prepareInputForUpdate($input);
     }
 
 

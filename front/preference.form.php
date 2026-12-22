@@ -30,15 +30,20 @@
 
 Session::checkLoginUser();
 
-$_GET["id"] ??= "";
-
 $PluginOrderPreference = new PluginOrderPreference();
 
-if (isset($_POST["update"]) && $_POST["users_id"] == Session::getLoginUserID()) {
-    $PluginOrderPreference->update($_POST);
+// A user only reads and saves their own preferences, whatever the posted id
+$preferences_id = $PluginOrderPreference->addDefaultPreference(Session::getLoginUserID());
+
+if (isset($_POST["update"])) {
+    $PluginOrderPreference->update([
+        'id'       => $preferences_id,
+        'template' => $_POST['template'] ?? '',
+        'sign'     => $_POST['sign'] ?? '',
+    ]);
     Html::redirect($_SERVER['HTTP_REFERER']);
 } else {
     Html::header(__s("Orders", "order"), $_SERVER['PHP_SELF'], "management", "PluginOrderMenu");
-    $PluginOrderPreference->showForm($_GET["id"]);
+    $PluginOrderPreference->showForm($preferences_id);
     Html::footer();
 }

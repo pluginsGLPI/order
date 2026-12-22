@@ -1367,7 +1367,7 @@ class PluginOrderOrder_Item extends CommonDBRelation // phpcs:ignore
             $entry['id'] = $data['IDD'];
             $entry['id_showed'] = "<a href='" . Toolbox::getItemTypeFormURL('PluginOrderOrder_Item')
                     . "?id=" . $data['IDD'] . "'>" . $data['IDD'] . "</a>&nbsp;"
-                    . Html::showToolTip($data['comment'], ['display' => false]);
+                    . Html::showToolTip(htmlescape((string) $data['comment']), ['display' => false]);
 
             // Reference
             $entry['reference'] = Html::hidden(

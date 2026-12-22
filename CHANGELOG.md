@@ -11,6 +11,26 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 - "Order lines" list in the menu, with the order number, name, date, status, supplier and type of each line, searchable and exportable
 
+### Fixed
+
+- Saving the plugin configuration now requires the right to update the GLPI configuration
+- Adding, updating or deleting an order supplier detail, a reference supplier or a supplier quality survey now checks the rights on each line and its entity, not only the global right
+- Purging an order now requires the purge right (and a POST request), restoring it the delete right, as shown by the form buttons
+- Purging a bill now requires the purge right, and the bill form only accepts POST requests
+- A user can only see and save their own order preferences (template and signature)
+- The signature of another user (a file named after their login) can no longer be chosen, viewed or used to generate an order; shared signatures (not named after a login) stay usable by everyone
+- The comment of an order line is escaped in its tooltip, and the order name and survey comment in the supplier quality tab
+- The new order form no longer raises a MySQL warning when loading the contacts of an empty supplier
+- The bill number can no longer be emptied on update
+- The product reference form offers the model list for every item type that has models
+- The supplier "Supplier quality" tab now lists the surveys of the supplier orders and no longer divides by zero without survey
+- The orders of a budget and of a product reference only list the orders of the visible entities, and the reference ones no longer include the free references of the same id
+- The budget already used counts all the orders of the budget instead of the displayed page, and no longer counts the canceled ones
+- Unlinking an order from a budget requires a POST request, and is only offered when the order may be updated
+- The order and product reference lists show the standard GLPI access denied page
+- Choosing a reference with no price for the supplier no longer raises a PHP warning
+- The inline edition of the price and discount of a single order line keeps the field name
+
 ## [2.13.1] - 2026-12-09
 
 ### Added
