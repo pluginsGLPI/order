@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: GLPI Plugin - Order\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-24 04:15+0000\n"
+"POT-Creation-Date: 2026-12-22 06:16+0000\n"
 "PO-Revision-Date: 2015-09-18 10:11+0000\n"
 "Last-Translator: Soporte Infraestructura Standby, 2023\n"
 "Language-Team: Spanish (Ecuador) (http://app.transifex.com/teclib/glpi-project-plugin-order/language/es_EC/)\n"
@@ -23,158 +23,194 @@ msgid "Mass value filling"
 msgstr ""
 
 #: templates/generate_item.html.twig templates/order_link_item.html.twig
-#: inc/order_item.class.php:453 inc/order_item.class.php:1752
-#: inc/bill.class.php:370 inc/reception.class.php:404
-#: inc/reference_supplier.class.php:277 inc/reference_supplier.class.php:302
-#: inc/reference_supplier.class.php:568 inc/reference_supplier.class.php:570
+#: inc/bill.class.php:369 inc/order_item.class.php:600
+#: inc/order_item.class.php:1904 inc/reference_supplier.class.php:275
+#: inc/reference_supplier.class.php:300 inc/reference_supplier.class.php:569
+#: inc/reference_supplier.class.php:571 inc/reception.class.php:395
 #: inc/reference.class.php:71 inc/reference.class.php:87
 msgid "Product reference"
 msgstr "Referencia del producto"
 
-#: templates/order_getitems.html.twig templates/order_link_item.html.twig
+#: templates/order_link_item.html.twig inc/bill.class.php:358
+#: inc/order_item.class.php:1893 inc/reception.class.php:366
+msgid "No item to take delivery of"
+msgstr "No hay artículos para recibir"
+
+#: templates/order_link_item.html.twig templates/order_getitems.html.twig
 msgid "Collapse all"
 msgstr ""
 
-#: templates/order_getitems.html.twig templates/order_link_item.html.twig
+#: templates/order_link_item.html.twig templates/order_getitems.html.twig
 msgid "Expand all"
 msgstr ""
 
-#: templates/order_getitems.html.twig templates/order_link_item.html.twig
+#: templates/order_link_item.html.twig templates/order_getitems.html.twig
 #, php-format
 msgid "Showing %s to %s of %s entries"
 msgstr ""
 
-#: templates/order_getitems.html.twig templates/order_link_item.html.twig
+#: templates/order_link_item.html.twig templates/order_getitems.html.twig
 msgid "Entries to show:"
 msgstr ""
-
-#: templates/order_link_item.html.twig inc/order_item.class.php:1740
-#: inc/bill.class.php:358 inc/reception.class.php:374
-msgid "No item to take delivery of"
-msgstr "No hay artículos para recibir"
 
 #: templates/order_infocom.html.twig
 msgid "Order informations"
 msgstr ""
 
-#: templates/order_infocom.html.twig inc/surveysupplier.class.php:212
-#: inc/order.class.php:435 inc/order.class.php:911 hook.php:241
+#: templates/order_infocom.html.twig inc/order_item.class.php:263
+#: inc/order.class.php:434 inc/order.class.php:902
+#: inc/surveysupplier.class.php:209 hook.php:256
 msgid "Order name"
 msgstr "Nombre del pedido"
 
-#: front/order.php:38 front/order.form.php:493 front/config.form.php:41
-#: front/preference.form.php:43 front/menu.php:61
-#: inc/documentcategory.class.php:46 inc/order_item.class.php:2258
-#: inc/order_item.class.php:2263 inc/order.class.php:100
-#: inc/order.class.php:633 inc/bill.class.php:654
-#: inc/order_supplier.class.php:491 inc/profile.class.php:109
-#: inc/profile.class.php:194 inc/menu.class.php:35 hook.php:146
-msgid "Orders"
-msgstr "Pedidos"
+#: report/orderdelivery/orderdelivery.php:41
+msgid "orderdelivery_report_title"
+msgstr "título del informe de entrega del pedido"
 
-#: front/reference_supplier.form.php:70 inc/reference_supplier.class.php:46
-#: inc/reference_supplier.class.php:87
+#: report/orderdelivery/orderdelivery.php:42
+#: report/orderdelivery/orderdelivery.php:84
+#: report/deliveryinfos/deliveryinfos.php:42
+#: inc/notificationtargetorder.class.php:114
+#: inc/notificationtargetorder.class.php:169
+#: inc/notificationtargetorder.class.php:177 inc/order_item.class.php:270
+#: inc/order.class.php:348 inc/order.class.php:924
+msgid "Date of order"
+msgstr "Fecha del pedido"
+
+#: report/orderdelivery/orderdelivery.php:44
+#: report/orderdelivery/orderdelivery.php:89
+#: report/deliveryinfos/deliveryinfos.php:44 inc/order.class.php:368
+#: inc/order.class.php:1047
+msgid "Delivery location"
+msgstr "Lugar de entrega"
+
+#: report/orderdelivery/orderdelivery.php:72 inc/bill.class.php:198
+#: inc/order_item.class.php:256 inc/order.class.php:337
+#: inc/order.class.php:942 inc/order.class.php:1852 hook.php:263
+msgid "Order number"
+msgstr "Número de pedido"
+
+#: report/orderdelivery/orderdelivery.php:85
+#: inc/notificationtargetorder.class.php:178 inc/order.class.php:456
+#: inc/order.class.php:1233
+msgid "Estimated due date"
+msgstr "Fecha estimada de vencimiento"
+
+#: report/deliveryinfos/deliveryinfos.php:41
+msgid "deliveryinfos_report_title"
+msgstr "información de entrega título del informe"
+
+#: report/deliveryinfos/deliveryinfos.php:68
+msgid "Orders total"
+msgstr "Total de pedidos"
+
+#: report/deliveryinfos/deliveryinfos.php:69
+msgid "Late orders total"
+msgstr "Total de pedidos tardíos"
+
+#: front/reference_supplier.form.php:64 inc/reference_supplier.class.php:46
+#: inc/reference_supplier.class.php:83
 msgid "Supplier for the reference"
 msgstr "Proveedor para la referencia"
 
-#: front/order.form.php:92 inc/notificationtargetorder.class.php:136
-msgid "Order is validated"
-msgstr "Pedido validado"
+#: front/order_item.php:34 inc/menu.class.php:95
+msgid "Order lines"
+msgstr ""
 
-#: front/order.form.php:104
-msgid "Order validation successfully requested"
-msgstr "Validación de pedido solicitada correctamente"
-
-#: front/order.form.php:116
-msgid "Validation query is now canceled"
-msgstr "Se cancela la consulta de validación"
-
-#: front/order.form.php:129 inc/notificationtargetorder.class.php:57
-#: inc/notificationtargetorder.class.php:140
-msgid "Order canceled"
-msgstr "Pedido anulado"
-
-#: front/order.form.php:141 inc/notificationtargetorder.class.php:58
-msgid "Order currently edited"
-msgstr "Pedido actualmente editado"
-
-#: front/order.form.php:149 front/order.form.php:257 front/order.form.php:436
-msgid "The discount pourcentage must be between 0 and 100"
-msgstr "El porcentaje de descuento debe estar comprendido entre 0 y 100"
-
-#: front/order.form.php:152 front/order.form.php:286 front/order.form.php:312
-msgid "Add reference"
-msgstr "Añadir referencia"
-
-#: front/order.form.php:157 front/order.form.php:288 front/order.form.php:314
-#: inc/order_item.class.php:457 inc/order_item.class.php:580
-#: inc/order_item.class.php:985 inc/order.class.php:1920
-#: inc/link.class.php:384
-msgid "Quantity"
-msgstr "Cantidad"
-
-#: front/order.form.php:158 front/order.form.php:289 front/order.form.php:315
-#: inc/order_item.class.php:134 inc/order_item.class.php:140
-#: inc/order_item.class.php:460 inc/order_item.class.php:583
-#: inc/order_item.class.php:999 inc/order_item.class.php:1128
-#: inc/order_item.class.php:1544
-msgid "Discount (%)"
-msgstr "Descuento (%)"
-
-#: front/order.form.php:215 front/order.form.php:228 front/order.form.php:368
-#: front/order.form.php:378
-msgid "Remove reference"
-msgstr "Quitar referencia"
-
-#: front/order.form.php:249 inc/reception.class.php:1094
-msgid "No item selected"
-msgstr "No hay ningún elemento seleccionado"
-
-#: front/order_supplier.form.php:52 inc/order_supplier.class.php:63
-#: inc/order_supplier.class.php:171 inc/order_supplier.class.php:233
-msgid "Quote number"
-msgstr "Número de cotización"
-
-#: front/order_supplier.form.php:67
-msgid "Delete"
-msgstr "Borrar"
-
-#: front/order_supplier.form.php:67 inc/reference_supplier.class.php:155
-#: inc/reference_supplier.class.php:299 inc/order_supplier.class.php:46
-#: inc/order_supplier.class.php:58 inc/order_supplier.class.php:229
-#: inc/order_supplier.class.php:496
-msgid "Supplier Detail"
-msgstr "Detalle del proveedor"
-
-#: front/order_supplier.form.php:81 front/order_item.form.php:43
-#: front/reception.form.php:104 front/menu.php:37 front/menu.php:55
-#: front/surveysupplier.form.php:70 inc/order_item.class.php:123
-#: inc/order.class.php:333 inc/config.class.php:84 setup.php:232
+#: front/menu.php:37 front/menu.php:55 front/order_supplier.form.php:75
+#: front/surveysupplier.form.php:64 front/reception.form.php:100
+#: front/order_item.form.php:43 setup.php:230 inc/order_item.class.php:137
+#: inc/order.class.php:332 inc/config.class.php:82
 msgid "Orders management"
 msgstr "Gestión de pedidos"
+
+#: front/menu.php:61 front/preference.form.php:41 front/order.php:38
+#: front/order.form.php:489 front/config.form.php:41 inc/bill.class.php:656
+#: inc/order_item.class.php:2412 inc/order_item.class.php:2417
+#: inc/profile.class.php:109 inc/profile.class.php:194 inc/order.class.php:100
+#: inc/order.class.php:632 inc/order_supplier.class.php:487
+#: inc/menu.class.php:35 inc/documentcategory.class.php:46 hook.php:156
+msgid "Orders"
+msgstr "Pedidos"
 
 #: front/menu.php:68 inc/profile.class.php:198
 msgid "Products references"
 msgstr "Referencias de productos"
 
-#: front/menu.php:75 inc/order_item.class.php:1625 inc/profile.class.php:202
+#: front/menu.php:75 inc/order_item.class.php:1773 inc/profile.class.php:202
 msgid "Bills"
 msgstr "Facturas"
 
-#: inc/preference.class.php:185 inc/order.class.php:1761
-msgid "Use this model"
-msgstr "Utilice este modelo"
+#: front/order_supplier.form.php:46 inc/order_supplier.class.php:63
+#: inc/order_supplier.class.php:167 inc/order_supplier.class.php:229
+msgid "Quote number"
+msgstr "Número de cotización"
 
-#: inc/preference.class.php:190 inc/order.class.php:1770
-msgid "Use this sign"
-msgstr "Utilizar esta firma"
+#: front/order_supplier.form.php:61
+msgid "Delete"
+msgstr "Borrar"
 
-#: inc/other.class.php:40
-msgid "Other kind of items"
-msgstr ""
+#: front/order_supplier.form.php:61 inc/order_supplier.class.php:46
+#: inc/order_supplier.class.php:58 inc/order_supplier.class.php:225
+#: inc/order_supplier.class.php:494 inc/reference_supplier.class.php:153
+#: inc/reference_supplier.class.php:297
+msgid "Supplier Detail"
+msgstr "Detalle del proveedor"
+
+#: front/order.form.php:88 inc/notificationtargetorder.class.php:134
+msgid "Order is validated"
+msgstr "Pedido validado"
+
+#: front/order.form.php:100
+msgid "Order validation successfully requested"
+msgstr "Validación de pedido solicitada correctamente"
+
+#: front/order.form.php:112
+msgid "Validation query is now canceled"
+msgstr "Se cancela la consulta de validación"
+
+#: front/order.form.php:125 inc/notificationtargetorder.class.php:57
+#: inc/notificationtargetorder.class.php:138
+msgid "Order canceled"
+msgstr "Pedido anulado"
+
+#: front/order.form.php:137 inc/notificationtargetorder.class.php:58
+msgid "Order currently edited"
+msgstr "Pedido actualmente editado"
+
+#: front/order.form.php:145 front/order.form.php:253 front/order.form.php:432
+msgid "The discount pourcentage must be between 0 and 100"
+msgstr "El porcentaje de descuento debe estar comprendido entre 0 y 100"
+
+#: front/order.form.php:148 front/order.form.php:282 front/order.form.php:308
+msgid "Add reference"
+msgstr "Añadir referencia"
+
+#: front/order.form.php:153 front/order.form.php:284 front/order.form.php:310
+#: inc/link.class.php:384 inc/order_item.class.php:604
+#: inc/order_item.class.php:727 inc/order_item.class.php:1132
+#: inc/order.class.php:1919
+msgid "Quantity"
+msgstr "Cantidad"
+
+#: front/order.form.php:154 front/order.form.php:285 front/order.form.php:311
+#: inc/order_item.class.php:148 inc/order_item.class.php:607
+#: inc/order_item.class.php:730 inc/order_item.class.php:1146
+#: inc/order_item.class.php:1275 inc/order_item.class.php:1692
+msgid "Discount (%)"
+msgstr "Descuento (%)"
+
+#: front/order.form.php:211 front/order.form.php:224 front/order.form.php:364
+#: front/order.form.php:374
+msgid "Remove reference"
+msgstr "Quitar referencia"
+
+#: front/order.form.php:245 inc/reception.class.php:1092
+msgid "No item selected"
+msgstr "No hay ningún elemento seleccionado"
 
 #: inc/notificationtargetorder.class.php:55
-#: inc/notificationtargetorder.class.php:132
+#: inc/notificationtargetorder.class.php:130
 msgid "Request order validation"
 msgstr "Solicitar la validación del pedido"
 
@@ -183,674 +219,72 @@ msgid "Order validated"
 msgstr "Pedido validado"
 
 #: inc/notificationtargetorder.class.php:59
-#: inc/notificationtargetorder.class.php:205
+#: inc/notificationtargetorder.class.php:203
 msgid "Late orders"
 msgstr "Pedidos tardíos"
 
 #: inc/notificationtargetorder.class.php:60
-#: inc/notificationtargetorder.class.php:148
+#: inc/notificationtargetorder.class.php:146
 msgid "No item to generate"
 msgstr "No hay ningún elemento que generar"
 
-#: inc/notificationtargetorder.class.php:116
+#: inc/notificationtargetorder.class.php:123
 #: inc/notificationtargetorder.class.php:171
-#: inc/notificationtargetorder.class.php:179 inc/order.class.php:349
-#: inc/order.class.php:933 report/deliveryinfos/deliveryinfos.php:48
-#: report/orderdelivery/orderdelivery.php:48
-#: report/orderdelivery/orderdelivery.php:90
-msgid "Date of order"
-msgstr "Fecha del pedido"
-
-#: inc/notificationtargetorder.class.php:125
-#: inc/notificationtargetorder.class.php:173
 msgid "Comment of validation"
 msgstr "Comentario de validación"
 
-#: inc/notificationtargetorder.class.php:144
+#: inc/notificationtargetorder.class.php:142
 msgid "Validation canceled successfully"
 msgstr "Validación cancelada con éxito"
 
-#: inc/notificationtargetorder.class.php:174
+#: inc/notificationtargetorder.class.php:172
 msgid "Editor of validation"
 msgstr "Editor de validación"
 
-#: inc/notificationtargetorder.class.php:180 inc/order.class.php:457
-#: inc/order.class.php:1234 report/orderdelivery/orderdelivery.php:91
-msgid "Estimated due date"
-msgstr "Fecha estimada de vencimiento"
-
-#: inc/notificationtargetorder.class.php:481
-#: inc/notificationtargetorder.class.php:484 inc/order.class.php:531
-#: inc/order.class.php:1380 inc/config.class.php:174
+#: inc/notificationtargetorder.class.php:479
+#: inc/notificationtargetorder.class.php:482 inc/order.class.php:530
+#: inc/order.class.php:1379 inc/config.class.php:172
 msgid "Author group"
 msgstr "Grupo de autores"
 
-#: inc/notificationtargetorder.class.php:483
-#: inc/notificationtargetorder.class.php:485 inc/order.class.php:539
-#: inc/order.class.php:1431 inc/config.class.php:184
+#: inc/notificationtargetorder.class.php:481
+#: inc/notificationtargetorder.class.php:483 inc/order.class.php:538
+#: inc/order.class.php:1430 inc/config.class.php:182
 msgid "Recipient group"
 msgstr "Grupo destinatario"
 
-#: inc/billstate.class.php:44 inc/order_item.class.php:1783
-#: inc/bill.class.php:402 hook.php:142
-msgid "Bill status"
-msgstr "Estado de la factura"
-
-#: inc/billstate.class.php:52 inc/orderstate.class.php:63
-msgid "You cannot remove this status"
-msgstr "No se puede eliminar este estado"
-
-#: inc/billstate.class.php:66
-msgid "Being paid"
-msgstr "En proceso de pago"
-
-#: inc/billstate.class.php:67 inc/billstate.class.php:109
-#: inc/orderstate.class.php:111
-msgid "Paid"
-msgstr "Pagado"
-
-#: inc/billstate.class.php:110
-msgid "Not paid"
-msgstr "No pagado"
-
-#: inc/deliverystate.class.php:37 inc/order_item.class.php:184
-#: inc/reception.class.php:257 inc/reception.class.php:529
-#: inc/reception.class.php:819 ajax/massreception.php:66 hook.php:141
+#: inc/deliverystate.class.php:37 inc/order_item.class.php:223
+#: inc/reception.class.php:249 inc/reception.class.php:520
+#: inc/reception.class.php:811 hook.php:151 ajax/massreception.php:66
 msgid "Delivery status"
 msgstr "Estado de la entrega"
 
-#: inc/documentcategory.class.php:37
-msgid "Document category"
-msgstr "Tipo de documento"
-
-#: inc/documentcategory.class.php:85 inc/documentcategory.class.php:90
-msgid "Document category prefix"
-msgstr "Prefijo de la categoría de documento"
-
-#: inc/order_item.class.php:111 inc/order_item.class.php:2268
-msgid "Order item"
-msgstr "Añadir productos"
-
-#: inc/order_item.class.php:128 inc/order_item.class.php:458
-#: inc/order_item.class.php:581 inc/order_item.class.php:998
-#: inc/order_item.class.php:1126 inc/order_item.class.php:1522
-#: inc/reference_supplier.class.php:99 inc/reference_supplier.class.php:249
-#: inc/reference_supplier.class.php:303 inc/reference_supplier.class.php:571
-#: inc/reference.class.php:187
-msgid "Unit price tax free"
-msgstr "Precio unitario sin impuesto"
-
-#: inc/order_item.class.php:163 inc/order_item.class.php:575
-msgid "Product name"
-msgstr "Nombre del producto"
-
-#: inc/order_item.class.php:169 inc/order_item.class.php:587
-#: inc/reference_supplier.class.php:92 inc/reference_supplier.class.php:235
-#: inc/reference.class.php:197
-msgid "Manufacturer's product reference"
-msgstr "Referencia del producto del fabricante"
-
-#: inc/order_item.class.php:190
-msgid "Analytic Nature"
-msgstr "Naturaleza analítica"
-
-#: inc/order_item.class.php:252
-msgid "Some fields cannont be modified because they belong to an order"
-msgstr "Algunos campos no pueden modificarse porque pertenecen a una orden"
-
-#: inc/order_item.class.php:448
-msgid "Add to the order from the catalog"
-msgstr "Añadir al pedido desde el catálogo"
-
-#: inc/order_item.class.php:455 inc/order_item.class.php:578
-#: inc/order_item.class.php:988 inc/analyticnature.class.php:40 hook.php:144
-msgid "Analytic nature"
-msgstr "Naturaleza analítica"
-
-#: inc/order_item.class.php:459 inc/order_item.class.php:582
-#: inc/order_item.class.php:1127 inc/order_item.class.php:1529
-#: inc/order.class.php:359 inc/order.class.php:1105 inc/order.class.php:1126
-#: inc/order.class.php:1924 inc/order.class.php:2053 inc/ordertax.class.php:41
-#: hook.php:136
-msgid "VAT"
-msgstr "IVA"
-
-#: inc/order_item.class.php:544 inc/order_item.class.php:624
-#: inc/order.class.php:1137 inc/config.class.php:120
-msgid "No VAT"
-msgstr "Sin IVA"
-
-#: inc/order_item.class.php:558 inc/order_item.class.php:699
-msgid "Please select a supplier"
-msgstr "Por favor, seleccione un proveedor"
-
-#: inc/order_item.class.php:570
-msgid "Add to the order free items"
-msgstr "Añadir al pedido artículos disponibles"
-
-#: inc/order_item.class.php:584
-msgid "Add the reference"
-msgstr "Añadir la referencia"
-
-#: inc/order_item.class.php:718
-msgid "You must select a reference"
-msgstr ""
-
-#: inc/order_item.class.php:727 inc/order_item.class.php:743
-msgid "An analytic nature is mandatory !"
-msgstr "¡La naturaleza analítica es obligatoria!"
-
-#: inc/order_item.class.php:932 inc/order_item.class.php:1501
-#: inc/order_item.class.php:2275 inc/surveysupplier.class.php:405
-#: inc/order.class.php:100 inc/bill.class.php:106 inc/bill.class.php:185
-#: inc/reception.class.php:322 inc/order_supplier.class.php:211 hook.php:397
-msgid "Order"
-msgstr "Pedidos"
-
-#: inc/order_item.class.php:997 inc/reference.class.php:164
-#: inc/reference.class.php:660
-msgid "Manufacturer reference"
-msgstr "Referencia del fabricante"
-
-#: inc/order_item.class.php:1129 inc/order_item.class.php:1552
-msgid "Discounted price tax free"
-msgstr "Precio con descuento sin impuesto"
-
-#: inc/order_item.class.php:1130 inc/order_item.class.php:1557
-#: inc/order.class.php:1927 inc/order.class.php:2055 inc/order.class.php:2161
-msgid "Price ATI"
-msgstr "Precio con impuesto"
-
-#: inc/order_item.class.php:1626
-msgid "Payment status"
-msgstr "Estado de los pagos"
-
-#: inc/order_item.class.php:1644
-msgid "Paid value"
-msgstr "Valor pagado"
-
-#: inc/order_item.class.php:1782 inc/order_item.class.php:1889
-#: inc/bill.class.php:46 inc/bill.class.php:139 inc/bill.class.php:401
-#: inc/reception.class.php:273
+#: inc/bill.class.php:46 inc/bill.class.php:139 inc/bill.class.php:400
+#: inc/order_item.class.php:1934 inc/order_item.class.php:2046
+#: inc/reception.class.php:265
 msgid "Bill"
 msgstr "Facturar"
-
-#: inc/surveysupplier.class.php:44 inc/surveysupplier.class.php:208
-#: inc/surveysupplier.class.php:420 inc/surveysupplier.class.php:613
-msgid "Supplier quality"
-msgstr "Calidad del proveedor"
-
-#: inc/surveysupplier.class.php:213 inc/surveysupplier.class.php:423
-msgid "Note"
-msgstr "Nota"
-
-#: inc/surveysupplier.class.php:214 inc/surveysupplier.class.php:424
-msgid "Comment on survey"
-msgstr "Comentarios sobre la encuesta"
-
-#: inc/surveysupplier.class.php:244 inc/surveysupplier.class.php:343
-msgid "Administrative followup quality (contracts, bills, mail, etc.)"
-msgstr "Calidad del seguimiento administrativo (contratos, facturas, correo, etc.)"
-
-#: inc/surveysupplier.class.php:253 inc/surveysupplier.class.php:350
-msgid "Commercial followup quality, visits, responseness"
-msgstr "Calidad del seguimiento comercial, visitas, capacidad de respuesta"
-
-#: inc/surveysupplier.class.php:260 inc/surveysupplier.class.php:355
-msgid "Contacts availability"
-msgstr "Disponibilidad de contactos"
-
-#: inc/surveysupplier.class.php:268 inc/surveysupplier.class.php:361
-msgid "Quality of supplier intervention"
-msgstr "Calidad de la intervención del proveedor"
-
-#: inc/surveysupplier.class.php:275 inc/surveysupplier.class.php:367
-msgid "Reliability about annouced delays"
-msgstr "Fiabilidad sobre los retrasos anunciados"
-
-#: inc/surveysupplier.class.php:287
-msgid "Final supplier note"
-msgstr "Nota final del proveedor"
-
-#: inc/surveysupplier.class.php:381
-msgid "Average mark up to 5 (X points / 5)"
-msgstr "Nota media hasta 5 (X puntos / 5)"
-
-#: inc/order.class.php:318 inc/order.class.php:1755 inc/order.class.php:1782
-msgid "Order Generation"
-msgstr "Generación de pedidos"
-
-#: inc/order.class.php:319 inc/reception.class.php:737
-msgid "Take item delivery"
-msgstr "Tomar la entrega del artículo"
-
-#: inc/order.class.php:320
-msgid "Order validation"
-msgstr "Validación de pedidos"
-
-#: inc/order.class.php:321 inc/order.class.php:1701
-msgid "Cancel order"
-msgstr "Cancelar pedido"
-
-#: inc/order.class.php:322
-msgid "Edit a validated order"
-msgstr "Editar un pedido validado"
-
-#: inc/order.class.php:323
-msgid "Generate order without validation"
-msgstr "Generar pedido sin validación"
-
-#: inc/order.class.php:338 inc/order.class.php:951 inc/order.class.php:1853
-#: inc/bill.class.php:198 report/orderdelivery/orderdelivery.php:78
-#: hook.php:248
-msgid "Order number"
-msgstr "Número de pedido"
-
-#: inc/order.class.php:359 inc/order.class.php:505 inc/order.class.php:1092
-#: inc/order.class.php:1126 inc/order.class.php:1525 inc/order.class.php:2050
-msgid "Postage"
-msgstr "Costo de envío"
-
-#: inc/order.class.php:369 inc/order.class.php:1048
-#: report/deliveryinfos/deliveryinfos.php:50
-#: report/orderdelivery/orderdelivery.php:50
-#: report/orderdelivery/orderdelivery.php:95
-msgid "Delivery location"
-msgstr "Lugar de entrega"
-
-#: inc/order.class.php:379 inc/order.class.php:996 inc/order.class.php:2158
-#: inc/orderstate.class.php:55 hook.php:139
-msgid "Order status"
-msgstr "Estado del pedido"
-
-#: inc/order.class.php:401 inc/order.class.php:1063 inc/order.class.php:2059
-#: inc/orderpayment.class.php:40 hook.php:137
-msgid "Payment conditions"
-msgstr "Condiciones de pago"
-
-#: inc/order.class.php:477 inc/order.class.php:2411
-msgid "Order is late"
-msgstr "El pedido llega tarde"
-
-#: inc/order.class.php:587
-msgid "Account Section"
-msgstr "Sección de cuentas"
-
-#: inc/order.class.php:645
-msgid "Validation"
-msgstr "Validación"
-
-#: inc/order.class.php:659
-msgid "Purchase order"
-msgstr "Pedido de compra"
-
-#: inc/order.class.php:718
-msgid "An order number is mandatory !"
-msgstr "¡Es obligatorio indicar un número de pedido!"
-
-#: inc/order.class.php:729 inc/order.class.php:815
-msgid "An account section is mandatory !"
-msgstr "¡La sección de cuentas es obligatoria!"
-
-#: inc/order.class.php:736 inc/order.class.php:806
-msgid ""
-"The order date must be within the dates entered for the selected budget."
-msgstr "La fecha del pedido debe estar dentro de las fechas introducidas para el presupuesto seleccionado."
-
-#: inc/order.class.php:863
-msgid "Go to configuration page"
-msgstr "Ir a la página de configuración"
-
-#: inc/order.class.php:871
-msgid "You must set up at least the order life cycle before starting."
-msgstr "Debe configurar al menos el ciclo de vida del pedido antes de empezar."
-
-#: inc/order.class.php:1080 inc/order.class.php:1505
-msgid "Eco-responsibility fees (tax free)"
-msgstr ""
-
-#: inc/order.class.php:1105 inc/order.class.php:1501
-#: inc/reference.class.php:755
-msgid "Eco-responsibility fees"
-msgstr ""
-
-#: inc/order.class.php:1252
-msgid "Due date overtaken"
-msgstr "Fecha de vencimiento superada"
-
-#: inc/order.class.php:1263
-msgid "Global discount to apply to items"
-msgstr "Descuento global aplicable a los artículos"
-
-#: inc/order.class.php:1283 inc/accountsection.class.php:40 hook.php:145
-msgid "Account section"
-msgstr "Sección de cuentas"
-
-#: inc/order.class.php:1491
-msgid "Articles"
-msgstr ""
-
-#: inc/order.class.php:1495 inc/order.class.php:2046 inc/order.class.php:2160
-msgid "Price tax free"
-msgstr "Precio sin impuesto"
-
-#: inc/order.class.php:1510
-msgid "VAT on Eco-responsibility fees"
-msgstr ""
-
-#: inc/order.class.php:1515
-msgid "Eco-responsibility fees (ATI)"
-msgstr ""
-
-#: inc/order.class.php:1521
-msgid "Shipping"
-msgstr ""
-
-#: inc/order.class.php:1530
-msgid "VAT on postage"
-msgstr ""
-
-#: inc/order.class.php:1535
-msgid "Postage (ATI)"
-msgstr ""
-
-#: inc/order.class.php:1541
-msgid "Totals"
-msgstr ""
-
-#: inc/order.class.php:1545
-msgid "Total tax free"
-msgstr ""
-
-#: inc/order.class.php:1550
-msgid "Total VAT"
-msgstr ""
-
-#: inc/order.class.php:1555
-msgid "Total price (ATI)"
-msgstr ""
-
-#: inc/order.class.php:1681
-msgid "Validation process"
-msgstr "Proceso de validación"
-
-#: inc/order.class.php:1700
-msgid ""
-"Do you really want to cancel this order ? This option is irreversible !"
-msgstr "¿Quiere realmente cancelar el pedido? ¡Esta opción es irreversible!"
-
-#: inc/order.class.php:1707
-msgid "Validate order"
-msgstr "Validar pedido"
-
-#: inc/order.class.php:1713
-msgid "Do you want to cancel the validation approval ?"
-msgstr "¿Desea cancelar la validación de la aprobación?"
-
-#: inc/order.class.php:1715
-msgid "Cancel ask for validation"
-msgstr "Cancelar solicitud de validación"
-
-#: inc/order.class.php:1721
-msgid "Ask for validation"
-msgstr "Solicitar validación"
-
-#: inc/order.class.php:1727
-msgid "Do you really want to edit the order ?"
-msgstr "¿Realmente quieres editar el pedido?"
-
-#: inc/order.class.php:1729
-msgid "Edit order"
-msgstr "Editar pedido"
-
-#: inc/order.class.php:1737
-msgid "Thanks to add at least one equipment on your order."
-msgstr "Gracias por agregar al menos un equipo en su pedido."
-
-#: inc/order.class.php:1790
-msgid "Thanks to select a model into your preferences"
-msgstr "Gracias por seleccionar un modelo en sus preferencias"
-
-#: inc/order.class.php:1855
-msgid "Invoice address"
-msgstr "Dirección de facturación"
-
-#: inc/order.class.php:1886
-msgid "Delivery address"
-msgstr "Dirección de entrega"
-
-#: inc/order.class.php:1897
-msgid "The"
-msgstr "El"
-
-#: inc/order.class.php:1899
-msgid "Issuer order"
-msgstr "Orden del emisor"
-
-#: inc/order.class.php:1918
-msgid "Recipient"
-msgstr "Destinatario"
-
-#: inc/order.class.php:1921
-msgid "Designation"
-msgstr "Designación"
-
-#: inc/order.class.php:1923
-msgid "Unit price"
-msgstr "Precio unitario"
-
-#: inc/order.class.php:1925
-msgid "Discount rate"
-msgstr "Tasa de descuento"
-
-#: inc/order.class.php:1926
-msgid "Sum tax free"
-msgstr "Total sin IVA"
-
-#: inc/order.class.php:2048
-msgid "Price tax free with postage"
-msgstr "Precio sin impuesto con costo de envío"
-
-#: inc/order.class.php:2057
-msgid "€"
-msgstr "$"
-
-#: inc/order.class.php:2058
-msgid "Signature of issuing order"
-msgstr "Firma de la orden de emisión"
-
-#: inc/order.class.php:2152 inc/reference.class.php:389
-#: inc/reference.class.php:886
-msgid "Linked orders"
-msgstr "Pedidos vinculados"
-
-#: inc/order.class.php:2187
-msgid "Unlink"
-msgstr "Desvincular"
-
-#: inc/order.class.php:2354
-msgid "Total orders related with this budget is greater than its value."
-msgstr "El total de pedidos relacionados con este presupuesto es superior a su valor."
-
-#: inc/order.class.php:2359
-msgid "Total orders related with this budget is equal to its value."
-msgstr "El total de pedidos relacionados con este presupuesto es igual a su valor."
-
-#: inc/othertype.class.php:40 hook.php:140
-msgid "Other type of item"
-msgstr "Otro tipo de artículo"
-
-#: inc/config.class.php:111
-msgid "Plugin configuration"
-msgstr "Configuración del complemento"
-
-#: inc/config.class.php:114
-msgid "Default VAT"
-msgstr "IVA predeterminado"
-
-#: inc/config.class.php:126
-msgid "Use validation process"
-msgstr "Utilizar el proceso de validación"
-
-#: inc/config.class.php:133
-msgid "Order generation in ODT"
-msgstr "Generación de pedidos en ODT"
-
-#: inc/config.class.php:139
-msgid "Activate suppliers quality satisfaction"
-msgstr "Activar la satisfacción de calidad de los proveedores"
-
-#: inc/config.class.php:146
-msgid "Display order's suppliers informations"
-msgstr "Mostrar la información de los proveedores del pedido"
-
-#: inc/config.class.php:152
-msgid "Color to be displayed when order due date is overtaken"
-msgstr "Color que se mostrará cuando se sobrepase la fecha de vencimiento del pedido"
-
-#: inc/config.class.php:160
-msgid "Copy order documents when a new item is created"
-msgstr "Copiar documentos de pedido cuando se crea un nuevo artículo"
-
-#: inc/config.class.php:167
-msgid "Default heading when adding a document to an order"
-msgstr "Encabezado predeterminado al agregar un documento a un pedido"
-
-#: inc/config.class.php:206
-msgid "Hide inactive budgets"
-msgstr "Ocultar presupuestos inactivos"
-
-#: inc/config.class.php:213
-msgid "Transmit budget change to linked assets"
-msgstr "Transmitir la modificación presupuestaria a los activos vinculados"
-
-#: inc/config.class.php:220
-msgid "Display account section on order form"
-msgstr "Mostrar la sección de cuenta en el formulario de pedido"
-
-#: inc/config.class.php:227
-msgid "Set account section as mandatory on order form"
-msgstr "Establecer la sección de cuenta como obligatoria en el formulario de pedido"
-
-#: inc/config.class.php:234
-msgid "Use free references"
-msgstr "Utilizar referencias libres"
-
-#: inc/config.class.php:241
-msgid "Rename documents added in order"
-msgstr "Renombrar los documentos añadidos por orden"
-
-#: inc/config.class.php:249
-msgid "Automatic actions when delivery"
-msgstr "Acciones automáticas en el momento de la entrega"
-
-#: inc/config.class.php:258
-msgid "Display analytic nature on item form"
-msgstr "Mostrar la naturaleza analítica en el formulario del artículo"
-
-#: inc/config.class.php:265
-msgid "Set analytic nature as mandatory on item form"
-msgstr "Establecer la naturaleza analítica como obligatoria en el formulario del artículo"
-
-#: inc/config.class.php:272 inc/reception.class.php:824
-#: ajax/massreception.php:73
-msgid "Enable automatic generation"
-msgstr "Activar la generación automática"
-
-#: inc/config.class.php:278
-msgid "Asked"
-msgstr "Solicitado"
-
-#: inc/config.class.php:286
-msgid "Default state"
-msgstr "Estado predeterminado"
-
-#: inc/config.class.php:297
-msgid "Add order location to item"
-msgstr "Añadir ubicación del pedido al artículo"
-
-#: inc/config.class.php:304
-msgid "Add billing details to item"
-msgstr "Añadir datos de facturación al artículo"
-
-#: inc/config.class.php:310
-msgid "Add immobilization number to item"
-msgstr "Añadir número de inmovilización al artículo"
-
-#: inc/config.class.php:317 inc/config.class.php:880
-#: inc/reception.class.php:830 ajax/massreception.php:76
-msgid "Default name"
-msgstr "Nombre predeterminado"
-
-#: inc/config.class.php:329 inc/config.class.php:886
-#: inc/reception.class.php:838 ajax/massreception.php:83
-msgid "Default serial number"
-msgstr "Número de serie predeterminado"
-
-#: inc/config.class.php:341 inc/config.class.php:892
-#: inc/reception.class.php:846 ajax/massreception.php:90
-msgid "Default inventory number"
-msgstr "Número de inventario predeterminado"
-
-#: inc/config.class.php:370
-msgid "Order lifecycle"
-msgstr "Ciclo de vida de los pedidos"
-
-#: inc/config.class.php:374
-msgid "State before validation"
-msgstr "Estado antes de la validación"
-
-#: inc/config.class.php:384
-msgid "Waiting for validation state"
-msgstr "Estado en espera de validación"
-
-#: inc/config.class.php:394
-msgid "Validated order state"
-msgstr "Estado del pedido validado"
-
-#: inc/config.class.php:404
-msgid "Order being delivered state"
-msgstr "Estado del pedido en proceso de entrega"
-
-#: inc/config.class.php:414
-msgid "Order delivered state"
-msgstr "Estado del pedido entregado"
-
-#: inc/config.class.php:424
-msgid "Order paied state"
-msgstr "Estado del pedido pagado"
-
-#: inc/config.class.php:434
-msgid "Canceled order state"
-msgstr "Estado del pedido anulado"
 
 #: inc/bill.class.php:62
 msgid "A bill number is mandatory"
 msgstr "Es obligatorio indicar un número de factura"
 
-#: inc/orderstate.class.php:105
-msgid "Draft"
-msgstr "Borrador"
+#: inc/bill.class.php:106 inc/bill.class.php:185 inc/order_item.class.php:1079
+#: inc/order_item.class.php:1649 inc/order_item.class.php:2429
+#: inc/order.class.php:100 inc/order_supplier.class.php:207
+#: inc/surveysupplier.class.php:402 inc/reception.class.php:314 hook.php:411
+msgid "Order"
+msgstr "Pedidos"
 
-#: inc/orderstate.class.php:106
-msgid "Waiting for approval"
-msgstr "A la espera de aprobación"
+#: inc/bill.class.php:401 inc/billstate.class.php:44
+#: inc/order_item.class.php:1935 hook.php:152
+msgid "Bill status"
+msgstr "Estado de la factura"
 
-#: inc/orderstate.class.php:107
-msgid "Validated"
-msgstr "Validado"
-
-#: inc/orderstate.class.php:108
-msgid "Being delivered"
-msgstr "En proceso de entrega"
-
-#: inc/orderstate.class.php:109
-msgid "Delivered"
-msgstr "Entregado"
-
-#: inc/orderstate.class.php:110
-msgid "Canceled"
-msgstr "Cancelado"
+#: inc/analyticnature.class.php:40 inc/order_item.class.php:602
+#: inc/order_item.class.php:725 inc/order_item.class.php:1135 hook.php:154
+msgid "Analytic nature"
+msgstr "Naturaleza analítica"
 
 #: inc/link.class.php:49
 msgid "Generation"
@@ -890,84 +324,433 @@ msgstr ""
 msgid "No associated item"
 msgstr "Ningún elemento asociado"
 
-#: inc/link.class.php:998 inc/link.class.php:1079 inc/link.class.php:1088
-#: inc/link.class.php:1092
+#: inc/link.class.php:991 inc/link.class.php:1072 inc/link.class.php:1081
+#: inc/link.class.php:1085
 msgid "Item linked to order"
 msgstr "Artículo vinculado al pedido"
 
-#: inc/link.class.php:1094
+#: inc/link.class.php:1087
 msgid "Item already linked to another one"
 msgstr "Artículo ya vinculado a otro"
 
-#: inc/link.class.php:1136 inc/link.class.php:1141 inc/link.class.php:1162
-#: inc/link.class.php:1167
+#: inc/link.class.php:1129 inc/link.class.php:1134 inc/link.class.php:1155
+#: inc/link.class.php:1160
 msgid "Item unlink form order"
 msgstr "Desvincular artículo del pedido"
 
-#: inc/link.class.php:1159
+#: inc/link.class.php:1152
 msgid "One or several selected rows haven't linked items"
 msgstr "Una o varias filas seleccionadas no tienen elementos vinculados"
 
-#: inc/link.class.php:1246 inc/link.class.php:1248 inc/link.class.php:1414
-#: inc/link.class.php:1418
+#: inc/link.class.php:1236 inc/link.class.php:1238 inc/link.class.php:1404
+#: inc/link.class.php:1408
 msgid "Item generated by using order"
 msgstr "Artículo generado mediante pedido"
 
-#: inc/link.class.php:1425
+#: inc/link.class.php:1415
 msgid "Item successfully selected"
 msgstr "Artículo seleccionado correctamente"
 
-#: inc/reception.class.php:54
-msgid "Delivery"
-msgstr "Entrega"
+#: inc/billstate.class.php:52 inc/orderstate.class.php:63
+msgid "You cannot remove this status"
+msgstr "No se puede eliminar este estado"
 
-#: inc/reception.class.php:216 inc/reception.class.php:863
-msgid "Taken delivery"
-msgstr "Entrega tomada"
+#: inc/billstate.class.php:66
+msgid "Being paid"
+msgstr "En proceso de pago"
 
-#: inc/reception.class.php:405
-msgid "Delivered items"
-msgstr "Artículos entregados"
+#: inc/billstate.class.php:67 inc/billstate.class.php:105
+#: inc/orderstate.class.php:113
+msgid "Paid"
+msgstr "Pagado"
 
-#: inc/reception.class.php:689
-msgid "Take item delivery (bulk)"
+#: inc/billstate.class.php:106
+msgid "Not paid"
+msgstr "No pagado"
+
+#: inc/order_item.class.php:125 inc/order_item.class.php:2422
+msgid "Order item"
+msgstr "Añadir productos"
+
+#: inc/order_item.class.php:142 inc/order_item.class.php:1277
+#: inc/order_item.class.php:1705 inc/order.class.php:1926
+#: inc/order.class.php:2054 inc/order.class.php:2160
+msgid "Price ATI"
+msgstr "Precio con impuesto"
+
+#: inc/order_item.class.php:154 inc/order_item.class.php:605
+#: inc/order_item.class.php:728 inc/order_item.class.php:1145
+#: inc/order_item.class.php:1273 inc/order_item.class.php:1670
+#: inc/reference_supplier.class.php:95 inc/reference_supplier.class.php:247
+#: inc/reference_supplier.class.php:301 inc/reference_supplier.class.php:572
+#: inc/reference.class.php:187
+msgid "Unit price tax free"
+msgstr "Precio unitario sin impuesto"
+
+#: inc/order_item.class.php:177 inc/order_item.class.php:722
+msgid "Product name"
+msgstr "Nombre del producto"
+
+#: inc/order_item.class.php:185 inc/order_item.class.php:734
+#: inc/reference_supplier.class.php:88 inc/reference_supplier.class.php:233
+#: inc/reference.class.php:197
+msgid "Manufacturer's product reference"
+msgstr "Referencia del producto del fabricante"
+
+#: inc/order_item.class.php:192 inc/order_item.class.php:1276
+#: inc/order_item.class.php:1700
+msgid "Discounted price tax free"
+msgstr "Precio con descuento sin impuesto"
+
+#: inc/order_item.class.php:229
+msgid "Analytic Nature"
+msgstr "Naturaleza analítica"
+
+#: inc/order_item.class.php:277 inc/orderstate.class.php:55
+#: inc/order.class.php:378 inc/order.class.php:987 inc/order.class.php:2157
+#: hook.php:149
+msgid "Order status"
+msgstr "Estado del pedido"
+
+#: inc/order_item.class.php:399
+msgid "Some fields cannont be modified because they belong to an order"
+msgstr "Algunos campos no pueden modificarse porque pertenecen a una orden"
+
+#: inc/order_item.class.php:595
+msgid "Add to the order from the catalog"
+msgstr "Añadir al pedido desde el catálogo"
+
+#: inc/order_item.class.php:606 inc/order_item.class.php:729
+#: inc/order_item.class.php:1274 inc/order_item.class.php:1677
+#: inc/order.class.php:358 inc/order.class.php:1104 inc/order.class.php:1125
+#: inc/order.class.php:1923 inc/order.class.php:2052 inc/ordertax.class.php:41
+#: hook.php:146
+msgid "VAT"
+msgstr "IVA"
+
+#: inc/order_item.class.php:691 inc/order_item.class.php:771
+#: inc/order.class.php:1136 inc/config.class.php:118
+msgid "No VAT"
+msgstr "Sin IVA"
+
+#: inc/order_item.class.php:705 inc/order_item.class.php:846
+msgid "Please select a supplier"
+msgstr "Por favor, seleccione un proveedor"
+
+#: inc/order_item.class.php:717
+msgid "Add to the order free items"
+msgstr "Añadir al pedido artículos disponibles"
+
+#: inc/order_item.class.php:731
+msgid "Add the reference"
+msgstr "Añadir la referencia"
+
+#: inc/order_item.class.php:865
+msgid "You must select a reference"
 msgstr ""
 
-#: inc/reception.class.php:798
-msgid "Destination entity"
+#: inc/order_item.class.php:874 inc/order_item.class.php:890
+msgid "An analytic nature is mandatory !"
+msgstr "¡La naturaleza analítica es obligatoria!"
+
+#: inc/order_item.class.php:1144 inc/reference.class.php:164
+#: inc/reference.class.php:658
+msgid "Manufacturer reference"
+msgstr "Referencia del fabricante"
+
+#: inc/order_item.class.php:1774
+msgid "Payment status"
+msgstr "Estado de los pagos"
+
+#: inc/order_item.class.php:1792
+msgid "Paid value"
+msgstr "Valor pagado"
+
+#: inc/orderpayment.class.php:40 inc/order.class.php:400
+#: inc/order.class.php:1062 inc/order.class.php:2058 hook.php:147
+msgid "Payment conditions"
+msgstr "Condiciones de pago"
+
+#: inc/orderstate.class.php:107
+msgid "Draft"
+msgstr "Borrador"
+
+#: inc/orderstate.class.php:108
+msgid "Waiting for approval"
+msgstr "A la espera de aprobación"
+
+#: inc/orderstate.class.php:109
+msgid "Validated"
+msgstr "Validado"
+
+#: inc/orderstate.class.php:110
+msgid "Being delivered"
+msgstr "En proceso de entrega"
+
+#: inc/orderstate.class.php:111
+msgid "Delivered"
+msgstr "Entregado"
+
+#: inc/orderstate.class.php:112
+msgid "Canceled"
+msgstr "Cancelado"
+
+#: inc/othertype.class.php:40 hook.php:150
+msgid "Other type of item"
+msgstr "Otro tipo de artículo"
+
+#: inc/order.class.php:317 inc/order.class.php:1754 inc/order.class.php:1781
+msgid "Order Generation"
+msgstr "Generación de pedidos"
+
+#: inc/order.class.php:318 inc/reception.class.php:729
+msgid "Take item delivery"
+msgstr "Tomar la entrega del artículo"
+
+#: inc/order.class.php:319
+msgid "Order validation"
+msgstr "Validación de pedidos"
+
+#: inc/order.class.php:320 inc/order.class.php:1700
+msgid "Cancel order"
+msgstr "Cancelar pedido"
+
+#: inc/order.class.php:321
+msgid "Edit a validated order"
+msgstr "Editar un pedido validado"
+
+#: inc/order.class.php:322
+msgid "Generate order without validation"
+msgstr "Generar pedido sin validación"
+
+#: inc/order.class.php:358 inc/order.class.php:504 inc/order.class.php:1091
+#: inc/order.class.php:1125 inc/order.class.php:1524 inc/order.class.php:2049
+msgid "Postage"
+msgstr "Costo de envío"
+
+#: inc/order.class.php:476 inc/order.class.php:2443
+msgid "Order is late"
+msgstr "El pedido llega tarde"
+
+#: inc/order.class.php:586
+msgid "Account Section"
+msgstr "Sección de cuentas"
+
+#: inc/order.class.php:646
+msgid "Validation"
+msgstr "Validación"
+
+#: inc/order.class.php:660
+msgid "Purchase order"
+msgstr "Pedido de compra"
+
+#: inc/order.class.php:717
+msgid "An order number is mandatory !"
+msgstr "¡Es obligatorio indicar un número de pedido!"
+
+#: inc/order.class.php:728 inc/order.class.php:812
+msgid "An account section is mandatory !"
+msgstr "¡La sección de cuentas es obligatoria!"
+
+#: inc/order.class.php:735 inc/order.class.php:803
+msgid ""
+"The order date must be within the dates entered for the selected budget."
+msgstr "La fecha del pedido debe estar dentro de las fechas introducidas para el presupuesto seleccionado."
+
+#: inc/order.class.php:854
+msgid "Go to configuration page"
+msgstr "Ir a la página de configuración"
+
+#: inc/order.class.php:862
+msgid "You must set up at least the order life cycle before starting."
+msgstr "Debe configurar al menos el ciclo de vida del pedido antes de empezar."
+
+#: inc/order.class.php:1079 inc/order.class.php:1504
+msgid "Eco-responsibility fees (tax free)"
 msgstr ""
 
-#: inc/reception.class.php:862
-msgid "Waiting for delivery"
+#: inc/order.class.php:1104 inc/order.class.php:1500
+#: inc/reference.class.php:753
+msgid "Eco-responsibility fees"
 msgstr ""
 
-#: inc/reception.class.php:888
-msgid "Not enough items to deliver"
+#: inc/order.class.php:1251
+msgid "Due date overtaken"
+msgstr "Fecha de vencimiento superada"
+
+#: inc/order.class.php:1262
+msgid "Global discount to apply to items"
+msgstr "Descuento global aplicable a los artículos"
+
+#: inc/order.class.php:1282 inc/accountsection.class.php:40 hook.php:155
+msgid "Account section"
+msgstr "Sección de cuentas"
+
+#: inc/order.class.php:1490
+msgid "Articles"
 msgstr ""
 
-#: inc/reception.class.php:944 inc/reception.class.php:978
-msgid "Item successfully taken delivery"
+#: inc/order.class.php:1494 inc/order.class.php:2045 inc/order.class.php:2159
+msgid "Price tax free"
+msgstr "Precio sin impuesto"
+
+#: inc/order.class.php:1509
+msgid "VAT on Eco-responsibility fees"
 msgstr ""
 
-#: inc/reception.class.php:1064
-msgid "Item already taken delivery"
+#: inc/order.class.php:1514
+msgid "Eco-responsibility fees (ATI)"
 msgstr ""
 
-#: inc/reception.class.php:1252
-msgid "Item delivered"
+#: inc/order.class.php:1520
+msgid "Shipping"
 msgstr ""
 
-#: inc/reference_supplier.class.php:562
-msgid "List references"
-msgstr "Lista de referencias"
+#: inc/order.class.php:1529
+msgid "VAT on postage"
+msgstr ""
 
-#: inc/billtype.class.php:40 hook.php:143
-msgid "Bill type"
-msgstr "Tipo de factura"
+#: inc/order.class.php:1534
+msgid "Postage (ATI)"
+msgstr ""
 
-#: inc/referencefree.class.php:41
-msgid "Reference free"
-msgstr "Añadido manualmente"
+#: inc/order.class.php:1540
+msgid "Totals"
+msgstr ""
+
+#: inc/order.class.php:1544
+msgid "Total tax free"
+msgstr ""
+
+#: inc/order.class.php:1549
+msgid "Total VAT"
+msgstr ""
+
+#: inc/order.class.php:1554
+msgid "Total price (ATI)"
+msgstr ""
+
+#: inc/order.class.php:1680
+msgid "Validation process"
+msgstr "Proceso de validación"
+
+#: inc/order.class.php:1699
+msgid ""
+"Do you really want to cancel this order ? This option is irreversible !"
+msgstr "¿Quiere realmente cancelar el pedido? ¡Esta opción es irreversible!"
+
+#: inc/order.class.php:1706
+msgid "Validate order"
+msgstr "Validar pedido"
+
+#: inc/order.class.php:1712
+msgid "Do you want to cancel the validation approval ?"
+msgstr "¿Desea cancelar la validación de la aprobación?"
+
+#: inc/order.class.php:1714
+msgid "Cancel ask for validation"
+msgstr "Cancelar solicitud de validación"
+
+#: inc/order.class.php:1720
+msgid "Ask for validation"
+msgstr "Solicitar validación"
+
+#: inc/order.class.php:1726
+msgid "Do you really want to edit the order ?"
+msgstr "¿Realmente quieres editar el pedido?"
+
+#: inc/order.class.php:1728
+msgid "Edit order"
+msgstr "Editar pedido"
+
+#: inc/order.class.php:1736
+msgid "Thanks to add at least one equipment on your order."
+msgstr "Gracias por agregar al menos un equipo en su pedido."
+
+#: inc/order.class.php:1760 inc/preference.class.php:185
+msgid "Use this model"
+msgstr "Utilice este modelo"
+
+#: inc/order.class.php:1769 inc/preference.class.php:190
+msgid "Use this sign"
+msgstr "Utilizar esta firma"
+
+#: inc/order.class.php:1789
+msgid "Thanks to select a model into your preferences"
+msgstr "Gracias por seleccionar un modelo en sus preferencias"
+
+#: inc/order.class.php:1854
+msgid "Invoice address"
+msgstr "Dirección de facturación"
+
+#: inc/order.class.php:1885
+msgid "Delivery address"
+msgstr "Dirección de entrega"
+
+#: inc/order.class.php:1896
+msgid "The"
+msgstr "El"
+
+#: inc/order.class.php:1898
+msgid "Issuer order"
+msgstr "Orden del emisor"
+
+#: inc/order.class.php:1917
+msgid "Recipient"
+msgstr "Destinatario"
+
+#: inc/order.class.php:1920
+msgid "Designation"
+msgstr "Designación"
+
+#: inc/order.class.php:1922
+msgid "Unit price"
+msgstr "Precio unitario"
+
+#: inc/order.class.php:1924
+msgid "Discount rate"
+msgstr "Tasa de descuento"
+
+#: inc/order.class.php:1925
+msgid "Sum tax free"
+msgstr "Total sin IVA"
+
+#: inc/order.class.php:2047
+msgid "Price tax free with postage"
+msgstr "Precio sin impuesto con costo de envío"
+
+#: inc/order.class.php:2056
+msgid "€"
+msgstr "$"
+
+#: inc/order.class.php:2057
+msgid "Signature of issuing order"
+msgstr "Firma de la orden de emisión"
+
+#: inc/order.class.php:2151 inc/reference.class.php:385
+#: inc/reference.class.php:884
+msgid "Linked orders"
+msgstr "Pedidos vinculados"
+
+#: inc/order.class.php:2214
+msgid "Unlink"
+msgstr "Desvincular"
+
+#: inc/order.class.php:2386
+msgid "Total orders related with this budget is greater than its value."
+msgstr "El total de pedidos relacionados con este presupuesto es superior a su valor."
+
+#: inc/order.class.php:2391
+msgid "Total orders related with this budget is equal to its value."
+msgstr "El total de pedidos relacionados con este presupuesto es igual a su valor."
+
+#: inc/order_supplier.class.php:328
+msgid "Delivery statistics"
+msgstr "Estadísticas de entrega"
+
+#: inc/order_supplier.class.php:346
+msgid "No specified status"
+msgstr "Estado no especificado"
 
 #: inc/orderablecapacity.class.php:45
 msgid "Orderable"
@@ -981,6 +764,115 @@ msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
 
+#: inc/surveysupplier.class.php:46 inc/surveysupplier.class.php:205
+#: inc/surveysupplier.class.php:417 inc/surveysupplier.class.php:612
+msgid "Supplier quality"
+msgstr "Calidad del proveedor"
+
+#: inc/surveysupplier.class.php:210 inc/surveysupplier.class.php:420
+msgid "Note"
+msgstr "Nota"
+
+#: inc/surveysupplier.class.php:211 inc/surveysupplier.class.php:421
+msgid "Comment on survey"
+msgstr "Comentarios sobre la encuesta"
+
+#: inc/surveysupplier.class.php:241 inc/surveysupplier.class.php:340
+msgid "Administrative followup quality (contracts, bills, mail, etc.)"
+msgstr "Calidad del seguimiento administrativo (contratos, facturas, correo, etc.)"
+
+#: inc/surveysupplier.class.php:250 inc/surveysupplier.class.php:347
+msgid "Commercial followup quality, visits, responseness"
+msgstr "Calidad del seguimiento comercial, visitas, capacidad de respuesta"
+
+#: inc/surveysupplier.class.php:257 inc/surveysupplier.class.php:352
+msgid "Contacts availability"
+msgstr "Disponibilidad de contactos"
+
+#: inc/surveysupplier.class.php:265 inc/surveysupplier.class.php:358
+msgid "Quality of supplier intervention"
+msgstr "Calidad de la intervención del proveedor"
+
+#: inc/surveysupplier.class.php:272 inc/surveysupplier.class.php:364
+msgid "Reliability about annouced delays"
+msgstr "Fiabilidad sobre los retrasos anunciados"
+
+#: inc/surveysupplier.class.php:284
+msgid "Final supplier note"
+msgstr "Nota final del proveedor"
+
+#: inc/surveysupplier.class.php:378
+msgid "Average mark up to 5 (X points / 5)"
+msgstr "Nota media hasta 5 (X puntos / 5)"
+
+#: inc/reference_supplier.class.php:563
+msgid "List references"
+msgstr "Lista de referencias"
+
+#: inc/referencefree.class.php:41
+msgid "Reference free"
+msgstr "Añadido manualmente"
+
+#: inc/reception.class.php:54
+msgid "Delivery"
+msgstr "Entrega"
+
+#: inc/reception.class.php:208 inc/reception.class.php:861
+msgid "Taken delivery"
+msgstr "Entrega tomada"
+
+#: inc/reception.class.php:396
+msgid "Delivered items"
+msgstr "Artículos entregados"
+
+#: inc/reception.class.php:681
+msgid "Take item delivery (bulk)"
+msgstr ""
+
+#: inc/reception.class.php:790
+msgid "Destination entity"
+msgstr ""
+
+#: inc/reception.class.php:816 inc/config.class.php:270
+#: ajax/massreception.php:73
+msgid "Enable automatic generation"
+msgstr "Activar la generación automática"
+
+#: inc/reception.class.php:822 inc/config.class.php:315
+#: inc/config.class.php:905 ajax/massreception.php:76
+msgid "Default name"
+msgstr "Nombre predeterminado"
+
+#: inc/reception.class.php:830 inc/config.class.php:327
+#: inc/config.class.php:911 ajax/massreception.php:83
+msgid "Default serial number"
+msgstr "Número de serie predeterminado"
+
+#: inc/reception.class.php:838 inc/config.class.php:339
+#: inc/config.class.php:917 ajax/massreception.php:90
+msgid "Default inventory number"
+msgstr "Número de inventario predeterminado"
+
+#: inc/reception.class.php:860
+msgid "Waiting for delivery"
+msgstr ""
+
+#: inc/reception.class.php:886
+msgid "Not enough items to deliver"
+msgstr ""
+
+#: inc/reception.class.php:942 inc/reception.class.php:976
+msgid "Item successfully taken delivery"
+msgstr ""
+
+#: inc/reception.class.php:1062
+msgid "Item already taken delivery"
+msgstr ""
+
+#: inc/reception.class.php:1250
+msgid "Item delivered"
+msgstr ""
+
 #: inc/reference.class.php:301
 msgid "Cannot create reference without a name"
 msgstr "No se puede crear una referencia sin un nombre"
@@ -993,41 +885,157 @@ msgstr "No se puede crear una referencia sin un tipo"
 msgid "A reference with the same name still exists"
 msgstr "Sigue existiendo una referencia con el mismo nombre"
 
-#: inc/reference.class.php:336
+#: inc/reference.class.php:337
 msgid "Reference(s) in use"
 msgstr "Referencia(s) en uso"
 
-#: inc/reference.class.php:973
+#: inc/reference.class.php:971
 msgid "Copy of"
 msgstr "Copia de"
 
-#: inc/reference.class.php:1038
+#: inc/reference.class.php:1036
 msgid "Copy reference"
 msgstr "Copiar referencia"
 
-#: inc/order_supplier.class.php:332
-msgid "Delivery statistics"
-msgstr "Estadísticas de entrega"
+#: inc/other.class.php:40
+msgid "Other kind of items"
+msgstr ""
 
-#: inc/order_supplier.class.php:350
-msgid "No specified status"
-msgstr "Estado no especificado"
+#: inc/config.class.php:109
+msgid "Plugin configuration"
+msgstr "Configuración del complemento"
 
-#: report/deliveryinfos/deliveryinfos.php:47
-msgid "deliveryinfos_report_title"
-msgstr "información de entrega título del informe"
+#: inc/config.class.php:112
+msgid "Default VAT"
+msgstr "IVA predeterminado"
 
-#: report/deliveryinfos/deliveryinfos.php:74
-msgid "Orders total"
-msgstr "Total de pedidos"
+#: inc/config.class.php:124
+msgid "Use validation process"
+msgstr "Utilizar el proceso de validación"
 
-#: report/deliveryinfos/deliveryinfos.php:75
-msgid "Late orders total"
-msgstr "Total de pedidos tardíos"
+#: inc/config.class.php:131
+msgid "Order generation in ODT"
+msgstr "Generación de pedidos en ODT"
 
-#: report/orderdelivery/orderdelivery.php:47
-msgid "orderdelivery_report_title"
-msgstr "título del informe de entrega del pedido"
+#: inc/config.class.php:137
+msgid "Activate suppliers quality satisfaction"
+msgstr "Activar la satisfacción de calidad de los proveedores"
+
+#: inc/config.class.php:144
+msgid "Display order's suppliers informations"
+msgstr "Mostrar la información de los proveedores del pedido"
+
+#: inc/config.class.php:150
+msgid "Color to be displayed when order due date is overtaken"
+msgstr "Color que se mostrará cuando se sobrepase la fecha de vencimiento del pedido"
+
+#: inc/config.class.php:158
+msgid "Copy order documents when a new item is created"
+msgstr "Copiar documentos de pedido cuando se crea un nuevo artículo"
+
+#: inc/config.class.php:165
+msgid "Default heading when adding a document to an order"
+msgstr "Encabezado predeterminado al agregar un documento a un pedido"
+
+#: inc/config.class.php:204
+msgid "Hide inactive budgets"
+msgstr "Ocultar presupuestos inactivos"
+
+#: inc/config.class.php:211
+msgid "Transmit budget change to linked assets"
+msgstr "Transmitir la modificación presupuestaria a los activos vinculados"
+
+#: inc/config.class.php:218
+msgid "Display account section on order form"
+msgstr "Mostrar la sección de cuenta en el formulario de pedido"
+
+#: inc/config.class.php:225
+msgid "Set account section as mandatory on order form"
+msgstr "Establecer la sección de cuenta como obligatoria en el formulario de pedido"
+
+#: inc/config.class.php:232
+msgid "Use free references"
+msgstr "Utilizar referencias libres"
+
+#: inc/config.class.php:239
+msgid "Rename documents added in order"
+msgstr "Renombrar los documentos añadidos por orden"
+
+#: inc/config.class.php:247
+msgid "Automatic actions when delivery"
+msgstr "Acciones automáticas en el momento de la entrega"
+
+#: inc/config.class.php:256
+msgid "Display analytic nature on item form"
+msgstr "Mostrar la naturaleza analítica en el formulario del artículo"
+
+#: inc/config.class.php:263
+msgid "Set analytic nature as mandatory on item form"
+msgstr "Establecer la naturaleza analítica como obligatoria en el formulario del artículo"
+
+#: inc/config.class.php:276
+msgid "Asked"
+msgstr "Solicitado"
+
+#: inc/config.class.php:284
+msgid "Default state"
+msgstr "Estado predeterminado"
+
+#: inc/config.class.php:295
+msgid "Add order location to item"
+msgstr "Añadir ubicación del pedido al artículo"
+
+#: inc/config.class.php:302
+msgid "Add billing details to item"
+msgstr "Añadir datos de facturación al artículo"
+
+#: inc/config.class.php:308
+msgid "Add immobilization number to item"
+msgstr "Añadir número de inmovilización al artículo"
+
+#: inc/config.class.php:368
+msgid "Order lifecycle"
+msgstr "Ciclo de vida de los pedidos"
+
+#: inc/config.class.php:372
+msgid "State before validation"
+msgstr "Estado antes de la validación"
+
+#: inc/config.class.php:382
+msgid "Waiting for validation state"
+msgstr "Estado en espera de validación"
+
+#: inc/config.class.php:392
+msgid "Validated order state"
+msgstr "Estado del pedido validado"
+
+#: inc/config.class.php:402
+msgid "Order being delivered state"
+msgstr "Estado del pedido en proceso de entrega"
+
+#: inc/config.class.php:412
+msgid "Order delivered state"
+msgstr "Estado del pedido entregado"
+
+#: inc/config.class.php:422
+msgid "Order paied state"
+msgstr "Estado del pedido pagado"
+
+#: inc/config.class.php:432
+msgid "Canceled order state"
+msgstr "Estado del pedido anulado"
+
+#: inc/documentcategory.class.php:37
+msgid "Document category"
+msgstr "Tipo de documento"
+
+#: inc/documentcategory.class.php:85 inc/documentcategory.class.php:90
+msgid "Document category prefix"
+msgstr "Prefijo de la categoría de documento"
+
+#: inc/billtype.class.php:40 hook.php:153
+msgid "Bill type"
+msgstr "Tipo de factura"
 
 #: ajax/massreception.php:54
 msgid "Number to deliver"
