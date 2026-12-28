@@ -55,26 +55,26 @@ class PluginOrderOrder_Supplier extends CommonDBChild // phpcs:ignore
     {
         return [[
             'id'            => 'common',
-            'name'          => __s('Supplier Detail', 'order'),
+            'name'          => __('Supplier Detail', 'order'),
         ], [
             'id'            => 1,
             'table'         => self::getTable(),
             'field'         => 'num_quote',
-            'name'          => __s('Quote number', 'order'),
+            'name'          => __('Quote number', 'order'),
             'datatype'      => 'text',
             'autocomplete'  => true,
         ], [
             'id'            => 2,
             'table'         => self::getTable(),
             'field'         => 'num_order',
-            'name'          => __s('Order number'),
+            'name'          => __('Order number'),
             'datatype'      => 'text',
             'autocomplete'  => true,
         ], [
             'id'            => 4,
             'table'         => 'glpi_suppliers',
             'field'         => 'name',
-            'name'          => __s('Supplier'),
+            'name'          => __('Supplier'),
             'datatype'      => 'itemlink',
             'itemlink_type' => 'Supplier',
             'forcegroupby'  => true,
@@ -82,12 +82,12 @@ class PluginOrderOrder_Supplier extends CommonDBChild // phpcs:ignore
             'id'            => 30,
             'table'         => self::getTable(),
             'field'         => 'id',
-            'name'          => __s('ID'),
+            'name'          => __('ID'),
         ], [
             'id'            => 80,
             'table'         => 'glpi_entities',
             'field'         => 'completename',
-            'name'          => __s('Entity'),
+            'name'          => __('Entity'),
         ]];
     }
 

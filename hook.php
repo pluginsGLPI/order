@@ -253,14 +253,14 @@ function plugin_order_getAddSearchOptions($itemtype)
         $sopt[3160]['table']         = 'glpi_plugin_order_orders';
         $sopt[3160]['field']         = 'name';
         $sopt[3160]['linkfield']     = '';
-        $sopt[3160]['name']          = __s("Order name", "order");
+        $sopt[3160]['name']          = __("Order name", "order");
         $sopt[3160]['forcegroupby']  = true;
         $sopt[3160]['datatype']      = 'itemlink';
         $sopt[3160]['itemlink_type'] = 'PluginOrderOrder';
         $sopt[3161]['table']         = 'glpi_plugin_order_orders';
         $sopt[3161]['field']         = 'num_order';
         $sopt[3161]['linkfield']     = '';
-        $sopt[3161]['name']          = __s("Order number", "order");
+        $sopt[3161]['name']          = __("Order number", "order");
         $sopt[3161]['forcegroupby']  = true;
         $sopt[3161]['datatype']      = 'itemlink';
         $sopt[3161]['itemlink_type'] = 'PluginOrderOrder';

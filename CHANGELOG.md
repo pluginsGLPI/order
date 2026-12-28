@@ -9,7 +9,11 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Added
 
-- "Order lines" list in the menu, with the order number, name, date, status, supplier and type of each line, searchable and exportable
+- "Order lines" list in the menu, with the order number, name, date, status, supplier and type of each line, searchable and exportable, also linked from the plugin home page
+
+### Fixed
+
+- Search column labels containing an apostrophe or other special character are no longer displayed HTML-escaped
 
 ## [2.13.1] - 2026-12-09
 
