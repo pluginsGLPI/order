@@ -92,9 +92,8 @@ if (isset($_POST["itemtype"])) {
             'suppliers_id' => $_POST['suppliers_id'],
         ],
     ];
-    $result = $DB->request($criteria);
-    $row = $result->current();
-    $price = $row['price_taxfree'];
-    $price = Html::formatNumber($price, true);
+    // No price for this supplier: an empty price, not a warning
+    $row = $DB->request($criteria)->current();
+    $price = Html::formatNumber((float) ($row['price_taxfree'] ?? 0), true);
     echo sprintf("<input value='%s' type='number' class='form-control' step='", $price) . PLUGIN_ORDER_NUMBER_STEP . "' name='price' class='decimal' min='0' />";
 }

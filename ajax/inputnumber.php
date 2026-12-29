@@ -59,7 +59,8 @@ if (isset($_POST['name'])) {
     $data = htmlescape(rawurldecode(stripslashes((string) $_POST["data"])));
 
     // Validation et fallback
-    $name  = preg_match('/^[a-zA-Z0-9_\-]+$/', $_POST['name']) !== 0 ? $_POST['name'] : 'default_name';
+    // Plain names (quantity) and line names (detail_price_taxfree[12])
+    $name  = preg_match('/^[a-zA-Z0-9_\-]+(\[[a-zA-Z0-9_\-]*\])*$/', (string) $_POST['name']) === 1 ? $_POST['name'] : 'default_name';
 
     // Ces variables existent déjà et ne sont pas null, donc pas besoin de ??=
     $value = $data;

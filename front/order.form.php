@@ -63,13 +63,13 @@ if (isset($_POST["add"])) {
     $pluginOrderOrder->redirectToList();
 } elseif (isset($_POST["restore"])) {
     /* restore order */
-    $pluginOrderOrder->check($_POST['id'], CREATE);
+    $pluginOrderOrder->check($_POST['id'], DELETE);
     $pluginOrderOrder->restore($_POST);
     $pluginOrderOrder->redirectToList();
-} elseif (isset($_REQUEST["purge"])) {
+} elseif (isset($_POST["purge"])) {
     /* purge order */
-    $id = $_POST['id'] ?? $_GET['id'];
-    $pluginOrderOrder->check($id, DELETE);
+    $id = (int) $_POST['id'];
+    $pluginOrderOrder->check($id, PURGE);
     $pluginOrderOrder->delete(['id' => $id], true);
     $pluginOrderOrder->redirectToList();
 } elseif (isset($_POST["update"])) {
@@ -478,9 +478,9 @@ if (isset($_POST["add"])) {
     }
 
     Html::back();
-} elseif (isset($_GET['unlink_order'])) {
-    $pluginOrderOrder->check($_GET['id'], UPDATE);
-    $pluginOrderOrder->unlinkBudget($_GET['id']);
+} elseif (isset($_POST['unlink_order'])) {
+    $pluginOrderOrder->check((int) $_POST['id'], UPDATE);
+    $pluginOrderOrder->unlinkBudget((int) $_POST['id']);
     Html::back();
 } else {
     $pluginOrderOrder->checkGlobal(READ);

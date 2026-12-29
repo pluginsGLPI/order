@@ -39,22 +39,24 @@ $_GET["plugin_order_orders_id"] ??= "";
 $PluginOrderSurveySupplier = new PluginOrderSurveySupplier();
 
 if (isset($_POST["add"])) {
-    if (PluginOrderSurveySupplier::canCreate() && (isset($_POST["plugin_order_orders_id"]) && $_POST["plugin_order_orders_id"] > 0)) {
-        $PluginOrderSurveySupplier->add($_POST);
+    $input = $_POST;
+    if ((int) ($input["plugin_order_orders_id"] ?? 0) > 0 && $PluginOrderSurveySupplier->can(-1, CREATE, $input)) {
+        $PluginOrderSurveySupplier->add($input);
     }
 
     Html::redirect($_SERVER['HTTP_REFERER']);
 } elseif (isset($_POST["delete"])) {
-    if (PluginOrderSurveySupplier::canCreate()) {
-        foreach ($_POST["check"] as $ID => $value) {
-            $PluginOrderSurveySupplier->delete(["id" => $ID], false, false);
+    foreach (array_keys($_POST["check"] ?? []) as $ID) {
+        if ($PluginOrderSurveySupplier->can((int) $ID, DELETE)) {
+            $PluginOrderSurveySupplier->delete(["id" => (int) $ID], false, false);
         }
     }
 
     Html::redirect($_SERVER['HTTP_REFERER']);
 } elseif (isset($_POST["update"])) {
-    if (PluginOrderSurveySupplier::canCreate()) {
-        $PluginOrderSurveySupplier->update($_POST);
+    $input = $_POST;
+    if ($PluginOrderSurveySupplier->can((int) ($input["id"] ?? 0), UPDATE, $input)) {
+        $PluginOrderSurveySupplier->update($input);
     }
 
     Html::redirect($_SERVER['HTTP_REFERER']);

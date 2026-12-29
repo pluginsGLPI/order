@@ -29,6 +29,8 @@
  */
 
 Session::checkLoginUser();
+// The configuration is read and saved by the administrators of GLPI only, the save included
+Session::checkRight(Config::$rightname, UPDATE);
 
 $config = new PluginOrderConfig();
 
@@ -40,7 +42,6 @@ if (isset($_POST["update"])) {
 } else {
     Html::header(__s("Orders", "order"), $_SERVER['PHP_SELF'], "management", "PluginOrderMenu", "order");
 
-    Session::checkRight(Config::$rightname, UPDATE);
     $config->showForm(1);
 
     Html::footer();

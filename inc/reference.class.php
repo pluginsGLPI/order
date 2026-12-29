@@ -716,7 +716,8 @@ class PluginOrderReference extends CommonDBTM
         echo "<tr class='tab_bg_1'><td>" . __s("Model") . "</td>";
         echo "<td>";
         echo "<span id='show_models_id'>";
-        if ($options['item'] && class_exists($itemtypeclass)) {
+        // Every type of item having models, with or without types
+        if ($options['item'] && class_exists($options['item'] . "Model")) {
             Dropdown::show($options['item'] . "Model", [
                 'name'  => "models_id",
                 'value' => $this->fields["models_id"],
@@ -850,47 +851,51 @@ class PluginOrderReference extends CommonDBTM
         global $DB;
 
         $order = new PluginOrderOrder();
+        // Visible orders having a line of this catalog reference (not a free one of the same id)
         $criteria = [
-            'SELECT' => ['glpi_plugin_order_orders_items.*'],
-            'FROM' => 'glpi_plugin_order_orders_items',
-            'LEFT JOIN' => [
-                'glpi_plugin_order_references' => [
+            'FROM'       => PluginOrderOrder_Item::getTable() . ' AS items',
+            'INNER JOIN' => [
+                PluginOrderOrder::getTable() . ' AS orders' => [
                     'ON' => [
-                        'glpi_plugin_order_references' => 'id',
-                        'glpi_plugin_order_orders_items' => 'plugin_order_references_id',
+                        'orders' => 'id',
+                        'items'  => 'plugin_order_orders_id',
                     ],
                 ],
             ],
             'WHERE' => [
-                'plugin_order_references_id' => $ref->getID(),
-            ] + getEntitiesRestrictCriteria('glpi_plugin_order_references', 'entities_id', $ref->fields["entities_id"], true),
-            'GROUPBY' => ['glpi_plugin_order_orders_items.plugin_order_orders_id'],
-            'ORDER' => ['entities_id', 'name'],
+                'items.plugin_order_references_id' => $ref->getID(),
+                ['NOT' => ['items.itemtype' => PluginOrderReferenceFree::class]],
+            ] + getEntitiesRestrictCriteria('orders', '', '', true),
         ];
 
-        // Compter d'abord le nombre total
-        $count_criteria = $criteria;
-        $count_criteria['SELECT'] = ['COUNT DISTINCT' => 'glpi_plugin_order_orders_items.plugin_order_orders_id AS total'];
-        unset($count_criteria['GROUPBY']);
-        $count_result = $DB->request($count_criteria);
-        $count_row = $count_result->current();
-        $nb = $count_row['total'];
+        $count = $DB->request($criteria + [
+            'SELECT' => ['COUNT DISTINCT' => 'orders.id AS total'],
+        ])->current();
+        $nb = (int) ($count['total'] ?? 0);
 
         echo "<div class='center'>";
-        if ($nb) {
-            $start = $_REQUEST["start"] ?? 0;
-            $criteria['START'] = intval($start);
-            $criteria['LIMIT'] = intval($_SESSION['glpilist_limit']);
+        if ($nb > 0) {
+            $start = (int) ($_REQUEST["start"] ?? 0);
             Html::printAjaxPager(__s("Linked orders", "order"), $start, $nb);
             echo "<table class='tab_cadre_fixe'>";
             echo "<tr>";
-            echo "<th>" . __s("Name") . "</a></th>";
+            echo "<th>" . __s("Name") . "</th>";
             echo "<th>" . __s("Entity") . "</th>";
             echo "</tr>";
-            foreach ($DB->request($criteria) as $data) {
+            $iterator = $DB->request($criteria + [
+                'SELECT'   => ['orders.id', 'orders.entities_id', 'orders.name'],
+                'DISTINCT' => true,
+                'ORDER'    => ['orders.entities_id', 'orders.name'],
+                'START'    => $start,
+                'LIMIT'    => (int) $_SESSION['glpilist_limit'],
+            ]);
+            foreach ($iterator as $data) {
+                if (!$order->getFromDB($data['id'])) {
+                    continue;
+                }
+
                 echo "<tr class='tab_bg_1' align='center'>";
                 echo "<td>";
-                $order->getFromDB($data['plugin_order_orders_id']);
                 echo $order->getLink();
                 echo "</td>";
 
