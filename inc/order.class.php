@@ -355,7 +355,7 @@ class PluginOrderOrder extends CommonDBTM
             'id'            => 3,
             'table'         => 'glpi_plugin_order_ordertaxes',
             'field'         => 'name',
-            'name'          => __('VAT', 'order') . ' ' . __s('Postage', 'order'),
+            'name'          => __('VAT', 'order') . ' ' . __('Postage', 'order'),
             'datatype'      => 'dropdown',
             'checktype'     => 'text',
             'displaytype'   => 'dropdown',
