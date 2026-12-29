@@ -41,9 +41,8 @@ Html::header(
 );
 
 //If there's only one possibility, do not display menu!
-if (PluginOrderOrder::canView() && !PluginOrderReference::canView() && !PluginOrderBill::canView()) {
-    Html::redirect(Toolbox::getItemTypeSearchURL('PluginOrderOrder'));
-} elseif (!PluginOrderOrder::canView() && PluginOrderReference::canView() && !PluginOrderBill::canView()) {
+// Orders always come with their order lines, so they never are the only possibility.
+if (!PluginOrderOrder::canView() && PluginOrderReference::canView() && !PluginOrderBill::canView()) {
     Html::redirect(Toolbox::getItemTypeSearchURL('PluginOrderReference'));
 } elseif (!PluginOrderOrder::canView() && !PluginOrderReference::canView() && PluginOrderBill::canView()) {
     Html::redirect(Toolbox::getItemTypeSearchURL('PluginOrderBill'));
@@ -59,6 +58,13 @@ if (PluginOrderOrder::canView() || PluginOrderReference::canView()) {
         echo "<td><i class='fa-2x " . PluginOrderOrder::getIcon() . "'></i></td>";
         echo "<td><a href='" . Toolbox::getItemTypeSearchURL('PluginOrderOrder') . "'>"
          . __s("Orders", "order") . "</a></td></tr>";
+    }
+
+    if (PluginOrderOrder_Item::canView()) {
+        echo "<tr class='tab_bg_1 center'>";
+        echo "<td><i class='fa-2x " . PluginOrderOrder_Item::getIcon() . "'></i></td>";
+        echo "<td><a href='" . PluginOrderOrder_Item::getSearchURL() . "'>"
+         . __s("Order lines", "order") . "</a></td></tr>";
     }
 
     if (PluginOrderReference::canView()) {

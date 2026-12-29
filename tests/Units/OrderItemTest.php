@@ -32,16 +32,54 @@ namespace GlpiPlugin\Order\Tests\Units;
 
 use Computer;
 use GlpiPlugin\Order\Tests\OrderTestCase;
+use PluginOrderBill;
+use PluginOrderConfig;
 use PluginOrderMenu;
 use PluginOrderOrder;
 use PluginOrderOrder_Item;
+use PluginOrderOrder_Supplier;
 use PluginOrderOrderState;
 use PluginOrderReception;
 use PluginOrderReference;
+use PluginOrderReference_Supplier;
 use Search;
 
 final class OrderItemTest extends OrderTestCase
 {
+    public function testSearchOptionLabelsAreNotEscaped(): void
+    {
+        $this->login();
+
+        // GLPI escapes the labels when it renders them, so they must stay raw.
+        $itemtypes = [
+            Computer::class,
+            PluginOrderBill::class,
+            PluginOrderConfig::class,
+            PluginOrderOrder::class,
+            PluginOrderOrder_Item::class,
+            PluginOrderOrder_Supplier::class,
+            PluginOrderReception::class,
+            PluginOrderReference::class,
+            PluginOrderReference_Supplier::class,
+        ];
+        foreach ($itemtypes as $itemtype) {
+            foreach (Search::getOptions($itemtype) as $id => $option) {
+                if (isset($option['name'])) {
+                    $this->assertSame(
+                        html_entity_decode($option['name'], ENT_QUOTES),
+                        $option['name'],
+                        sprintf('Search option %s of %s has an escaped label.', $id, $itemtype),
+                    );
+                }
+            }
+        }
+
+        $this->assertSame(
+            "Manufacturer's product reference",
+            Search::getOptions(PluginOrderOrder_Item::class)[7]['name'],
+        );
+    }
+
     public function testGetClassesIncludesNativeGlpiAssets(): void
     {
         $this->login();

@@ -902,19 +902,19 @@ class PluginOrderConfig extends CommonDBTM
             'id'            => '2',
             'table'         => $this->getTable(),
             'field'         => 'generated_name',
-            'name'          => __s('Default name', 'order'),
+            'name'          => __('Default name', 'order'),
             'autocomplete'  => true,
         ], [
             'id'            => '3',
             'table'         => $this->getTable(),
             'field'         => 'generated_serial',
-            'name'          => __s('Default serial number', 'order'),
+            'name'          => __('Default serial number', 'order'),
             'autocomplete'  => true,
         ], [
             'id'            => '4',
             'table'         => $this->getTable(),
             'field'         => 'generated_otherserial',
-            'name'          => __s('Default inventory number', 'order'),
+            'name'          => __('Default inventory number', 'order'),
             'autocomplete'  => true,
         ]];
     }

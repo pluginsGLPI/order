@@ -1275,7 +1275,7 @@ JAVASCRIPT;
             'id'            => '2',
             'table'         => static::getTable(),
             'field'         => 'delivery_number',
-            'name'          => __s('Delivery form'),
+            'name'          => __('Delivery form'),
             'autocomplete'  => true,
         ]];
     }
