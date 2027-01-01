@@ -2,7 +2,7 @@
     "name": "glpi-plugin/order",
     "require": {
         "php": ">=8.2",
-        "sboden/odtphp": "^3.2"
+        "sboden/odtphp": "^4.1"
     },
     "config": {
         "optimize-autoloader": true,
