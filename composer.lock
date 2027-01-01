@@ -4,31 +4,38 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "9983e2a4f2c2e3a6e4da04c757167a2d",
+    "content-hash": "eeac465380bec07f497f9f5854f278eb",
     "packages": [
         {
             "name": "sboden/odtphp",
-            "version": "3.2.1",
+            "version": "4.1.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/sboden/odtphp.git",
-                "reference": "989e51fa6edaaf9010b27aa14c5556ca4f14f6f2"
+                "reference": "dd27ab24dcb09a33a2069ae0aa4df49292f27700"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/sboden/odtphp/zipball/989e51fa6edaaf9010b27aa14c5556ca4f14f6f2",
-                "reference": "989e51fa6edaaf9010b27aa14c5556ca4f14f6f2",
+                "url": "https://api.github.com/repos/sboden/odtphp/zipball/dd27ab24dcb09a33a2069ae0aa4df49292f27700",
+                "reference": "dd27ab24dcb09a33a2069ae0aa4df49292f27700",
                 "shasum": ""
             },
             "require": {
+                "ext-dom": "*",
+                "ext-mbstring": "*",
                 "php": ">=8.1"
             },
             "require-dev": {
                 "dealerdirect/phpcodesniffer-composer-installer": "^1.0",
                 "drupal/coder": "^8.3",
+                "phpstan/phpstan": "^2.1",
                 "phpunit/phpunit": "^10.4",
                 "scrutinizer/ocular": "^1.9",
                 "symfony/var-dumper": "^6.4"
+            },
+            "suggest": {
+                "ext-zip": "Needed for PhpZipProxy, the default ZIP_PROXY (recommended)",
+                "ext-zlib": "Needed for PclZipProxy, the alternative ZIP_PROXY"
             },
             "type": "library",
             "extra": {
@@ -56,9 +63,9 @@
             ],
             "support": {
                 "issues": "https://github.com/sboden/odtphp/issues",
-                "source": "https://github.com/sboden/odtphp/tree/3.2.1"
+                "source": "https://github.com/sboden/odtphp/tree/4.1.0"
             },
-            "time": "2025-07-24T20:26:09+00:00"
+            "time": "2026-12-29T13:17:11+00:00"
         }
     ],
     "packages-dev": [],
